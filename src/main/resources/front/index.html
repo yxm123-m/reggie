@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>瑞吉外卖 · 点餐</title>
+    <link rel="stylesheet" href="./styles/front.css">
+    <script src="/backend/plugins/vue/vue.min.js"></script>
+    <script src="/backend/plugins/axios/axios.min.js"></script>
+</head>
+<body>
+<div id="app" v-cloak class="phone">
+    <header class="shop-head">
+        <div class="shop-row">
+            <div>
+                <div class="shop-name">
+                    <span class="shop-mark">
+                        <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true">
+                            <path d="M4 11h16a8 8 0 0 1-16 0z" fill="#fff"/>
+                        </svg>
+                    </span>
+                    瑞吉外卖
+                </div>
+                <div class="shop-addr">
+                    <span>{{ address ? address.detail : '还没有收货地址，去添加一个' }}</span>
+                </div>
+            </div>
+            <div class="head-links">
+                <a class="head-link" href="./page/order.html">我的订单</a>
+                <a class="head-link" href="./page/address.html">地址</a>
+            </div>
+        </div>
+    </header>
+
+    <div class="cats">
+        <button v-for="c in categories" :key="c.id" :class="{ on: c.id === currentCategory }"
+                @click="switchCategory(c)">{{ c.name }}</button>
+    </div>
+
+    <main class="goods">
+        <div class="good" v-for="item in goods" :key="item.id">
+            <div class="good-img">
+                <img v-if="item.image" :src="'/common/download?name=' + item.image" :alt="item.name">
+                <span v-else>{{ item.name[0] }}</span>
+            </div>
+            <div class="good-main">
+                <div class="good-name">{{ item.name }}</div>
+                <div class="good-desc">{{ item.description || '本店招牌，欢迎品尝' }}</div>
+
+                <div class="flavor-line" v-if="item.flavors && item.flavors.length">
+                    <button v-for="opt in flavorOptions(item)" :key="opt.text"
+                            :class="{ on: choices[item.id] === opt.text }"
+                            @click="choices[item.id] = opt.text">{{ opt.text }}</button>
+                </div>
+
+                <div class="good-foot">
+                    <div class="good-price"><small>￥</small>{{ item.price }}</div>
+                    <button class="add-btn" @click="addToCart(item)">
+                        {{ currentType === 1 ? '＋' : '加入' }}
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div class="empty-tip" v-if="!loading && goods.length === 0">该分类下暂无商品</div>
+        <div class="empty-tip" v-if="loading">加载中…</div>
+    </main>
+
+    <div class="cart-bar">
+        <div class="cart-icon" @click="openCart">
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+                <path d="M4 5h2l2.2 9.4A2 2 0 0 0 10.2 16h7.6a2 2 0 0 0 2-1.6L21 7H7"
+                      fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+                <circle cx="10.5" cy="19.5" r="1.4" fill="#fff"/>
+                <circle cx="17.5" cy="19.5" r="1.4" fill="#fff"/>
+            </svg>
+            <span class="cart-badge" v-if="cartCount > 0">{{ cartCount }}</span>
+        </div>
+        <div class="cart-info">
+            <div class="cart-amount"><small>￥</small>{{ cartAmount.toFixed(2) }}</div>
+            <div class="cart-hint">{{ cartCount > 0 ? '另需打包费 0 元' : '购物车还是空的' }}</div>
+        </div>
+        <button class="cart-go" :disabled="cartCount === 0" @click="openCheckout">去结算</button>
+    </div>
+
+    <!-- 购物车 -->
+    <div class="sheet-mask" v-if="cartVisible" @click.self="cartVisible = false">
+        <div class="sheet">
+            <div class="sheet-head">
+                <h3>购物车（{{ cartCount }} 件）</h3>
+                <button class="link-btn" @click="cleanCart">清空</button>
+            </div>
+            <div class="sheet-body">
+                <div class="cart-item" v-for="c in cart" :key="c.id">
+                    <div class="nm">
+                        {{ c.name }}
+                        <small v-if="c.dishFlavor">{{ c.dishFlavor }}</small>
+                    </div>
+                    <span class="good-price"><small>￥</small>{{ (c.amount * c.number).toFixed(2) }}</span>
+                    <div class="stepper">
+                        <button @click="subItem(c)">−</button>
+                        <span>{{ c.number }}</span>
+                        <button class="plus" @click="addItem(c)">＋</button>
+                    </div>
+                </div>
+                <div class="empty-tip" v-if="cart.length === 0">购物车是空的</div>
+            </div>
+            <div class="sheet-foot">
+                <button class="btn-plain" @click="cartVisible = false">继续点餐</button>
+                <button class="btn-main" :disabled="cart.length === 0" @click="openCheckout">去结算</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 结算 -->
+    <div class="sheet-mask" v-if="checkoutVisible" @click.self="checkoutVisible = false">
+        <div class="sheet">
+            <div class="sheet-head">
+                <h3>确认订单</h3>
+                <button class="link-btn" @click="checkoutVisible = false">关闭</button>
+            </div>
+            <div class="sheet-body">
+                <div class="addr-pick" :class="{ on: !!selectedAddress }">
+                    <span class="dot"></span>
+                    <span v-if="!selectedAddress">
+                        还没有默认地址，<a href="./page/address.html" style="color:#d9503c">去添加</a>
+                    </span>
+                    <span v-else>
+                        {{ selectedAddress.consignee }}　{{ selectedAddress.phone }}<br>
+                        <small style="color:#8a929b">{{ selectedAddress.detail }}</small>
+                    </span>
+                </div>
+                <textarea class="note-input" v-model.trim="remark" maxlength="60" placeholder="备注：口味、餐具等要求"></textarea>
+                <div class="order-foot" style="margin-top:12px">
+                    <span>共 {{ cartCount }} 件</span>
+                    <span class="amt">￥{{ cartAmount.toFixed(2) }}</span>
+                </div>
+            </div>
+            <div class="sheet-foot">
+                <button class="btn-plain" @click="checkoutVisible = false">返回</button>
+                <button class="btn-main" :disabled="submitting" @click="submitOrder">
+                    {{ submitting ? '提交中…' : '去支付' }}
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div v-if="toast.show" class="toast-f" :class="{ err: toast.err }">{{ toast.msg }}</div>
+</div>
+
+<script>
+    new Vue({
+        el: '#app',
+        data: {
+            user: {},
+            categories: [],
+            currentCategory: null,
+            currentType: 1,
+            goods: [],
+            loading: false,
+            choices: {},
+            cart: [],
+            cartVisible: false,
+            checkoutVisible: false,
+            address: null,
+            selectedAddress: null,
+            remark: '',
+            submitting: false,
+            toast: { show: false, msg: '', err: false }
+        },
+        computed: {
+            cartCount() {
+                return this.cart.reduce((sum, c) => sum + c.number, 0);
+            },
+            cartAmount() {
+                return this.cart.reduce((sum, c) => sum + Number(c.amount) * c.number, 0);
+            }
+        },
+        created() {
+            axios.get('/user/current').then(res => {
+                if (res.data.code === 1) {
+                    this.user = res.data.data;
+                    this.loadCategories();
+                    this.loadCart();
+                    this.loadAddress();
+                } else {
+                    this.toLogin();
+                }
+            }).catch(() => this.toLogin());
+        },
+        methods: {
+            toLogin() {
+                location.href = './page/login.html';
+            },
+            loadCategories() {
+                axios.get('/category/list').then(res => {
+                    if (res.data.code !== 1) return;
+                    this.categories = res.data.data || [];
+                    if (this.categories.length) this.switchCategory(this.categories[0]);
+                });
+            },
+            switchCategory(category) {
+                this.currentCategory = category.id;
+                this.currentType = category.type;
+                this.loadGoods();
+            },
+            loadGoods() {
+                if (!this.currentCategory) return;
+                this.loading = true;
+                const url = this.currentType === 1 ? '/dish/list' : '/setmeal/list';
+                const params = { categoryId: this.currentCategory };
+                if (this.currentType === 2) params.status = 1;
+                axios.get(url, { params }).then(res => {
+                    this.goods = (res.data.code === 1 ? res.data.data : []) || [];
+                }).catch(() => { this.goods = []; })
+                  .finally(() => { this.loading = false; });
+            },
+            flavorOptions(item) {
+                const options = [];
+                (item.flavors || []).forEach(f => {
+                    let values = [];
+                    try {
+                        const parsed = JSON.parse(f.value);
+                        values = Array.isArray(parsed) ? parsed : String(f.value).split(',');
+                    } catch (e) {
+                        values = String(f.value || '').split(',');
+                    }
+                    values.filter(v => v).forEach(v => options.push({ text: f.name + ':' + v }));
+                });
+                return options;
+            },
+            addToCart(item) {
+                const payload = {
+                    name: item.name,
+                    image: item.image,
+                    amount: item.price
+                };
+                if (this.currentType === 1) {
+                    payload.dishId = item.id;
+                    if (this.choices[item.id]) payload.dishFlavor = this.choices[item.id];
+                } else {
+                    payload.setmealId = item.id;
+                }
+                axios.post('/shoppingCart/add', payload).then(res => {
+                    if (res.data.code === 1) {
+                        this.notify('已加入购物车');
+                        this.loadCart();
+                    } else if (res.data.msg === 'NOTLOGIN') {
+                        this.toLogin();
+                    } else {
+                        this.notify(res.data.msg, true);
+                    }
+                });
+            },
+            loadCart() {
+                axios.get('/shoppingCart/list').then(res => {
+                    if (res.data.code === 1) this.cart = res.data.data || [];
+                });
+            },
+            openCart() {
+                if (this.cart.length === 0) {
+                    this.notify('购物车是空的');
+                    return;
+                }
+                this.cartVisible = true;
+            },
+            addItem(c) {
+                axios.post('/shoppingCart/add', {
+                    dishId: c.dishId, setmealId: c.setmealId, dishFlavor: c.dishFlavor,
+                    name: c.name, image: c.image, amount: c.amount
+                }).then(() => this.loadCart());
+            },
+            subItem(c) {
+                axios.post('/shoppingCart/sub', {
+                    dishId: c.dishId, setmealId: c.setmealId, dishFlavor: c.dishFlavor
+                }).then(() => this.loadCart());
+            },
+            cleanCart() {
+                axios.delete('/shoppingCart/clean').then(() => {
+                    this.loadCart();
+                    this.cartVisible = false;
+                    this.notify('已清空');
+                });
+            },
+            loadAddress() {
+                axios.get('/addressBook/default').then(res => {
+                    if (res.data.code === 1) {
+                        this.address = res.data.data;
+                        this.selectedAddress = res.data.data;
+                    } else {
+                        this.address = null;
+                        this.selectedAddress = null;
+                    }
+                });
+            },
+            openCheckout() {
+                if (this.cart.length === 0) return;
+                this.loadAddress();
+                this.cartVisible = false;
+                this.checkoutVisible = true;
+            },
+            submitOrder() {
+                if (!this.selectedAddress) {
+                    this.notify('请先添加收货地址', true);
+                    return;
+                }
+                this.submitting = true;
+                axios.post('/order/submit', {
+                    addressBookId: this.selectedAddress.id,
+                    remark: this.remark,
+                    payMethod: 1
+                }).then(res => {
+                    if (res.data.code === 1) {
+                        this.checkoutVisible = false;
+                        this.remark = '';
+                        this.loadCart();
+                        this.notify('下单成功');
+                        setTimeout(() => { location.href = './page/order.html'; }, 700);
+                    } else if (res.data.msg === 'NOTLOGIN') {
+                        this.toLogin();
+                    } else {
+                        this.notify(res.data.msg, true);
+                    }
+                }).catch(() => this.notify('下单失败，请稍后重试', true))
+                  .finally(() => { this.submitting = false; });
+            },
+            notify(msg, err) {
+                this.toast = { show: true, msg: msg, err: !!err };
+                clearTimeout(this._timer);
+                this._timer = setTimeout(() => { this.toast.show = false; }, 2000);
+            }
+        }
+    });
+</script>
+    <script src="/backend/plugins/role-switch.js"></script>
+</body>
+</html>

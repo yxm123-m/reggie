@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>我的订单 · 瑞吉外卖</title>
+    <link rel="stylesheet" href="../styles/front.css">
+    <script src="/backend/plugins/vue/vue.min.js"></script>
+    <script src="/backend/plugins/axios/axios.min.js"></script>
+</head>
+<body>
+<div id="app" v-cloak class="phone">
+    <div class="page-head-mini">
+        <a class="back" href="../index.html">‹</a>
+        <h2>我的订单</h2>
+        <button class="code-btn" @click="logout">退出</button>
+    </div>
+
+    <div class="cats" style="margin-bottom:10px">
+        <button v-for="t in tabs" :key="t.value" :class="{ on: status === t.value }"
+                @click="status = t.value; load()">{{ t.label }}</button>
+    </div>
+
+    <div class="goods" style="padding-top:2px;padding-bottom:30px">
+        <div class="order-card" v-for="o in rows" :key="o.id">
+            <div class="order-top">
+                <span>{{ o.number }}</span>
+                <span class="order-state">{{ stateText(o.status) }}</span>
+            </div>
+            <div class="order-dishes">
+                <div class="row" v-for="d in o.orderDetails" :key="d.id">
+                    <span>{{ d.name }}<small v-if="d.dishFlavor" style="color:#a7aeb5">（{{ d.dishFlavor }}）</small></span>
+                    <span>×{{ d.number }}</span>
+                </div>
+            </div>
+            <div class="order-foot">
+                <span>{{ o.orderTime }}</span>
+                <span class="amt">￥{{ o.amount }}</span>
+            </div>
+        </div>
+
+        <div class="empty-tip" v-if="!loading && rows.length === 0">还没有订单，去首页点一份吧</div>
+        <div class="empty-tip" v-if="loading">加载中…</div>
+    </div>
+
+    <div v-if="toast.show" class="toast-f" :class="{ err: toast.err }">{{ toast.msg }}</div>
+</div>
+
+<script>
+    new Vue({
+        el: '#app',
+        data: {
+            tabs: [
+                { label: '全部', value: '' },
+                { label: '待接单', value: 2 },
+                { label: '已接单', value: 3 },
+                { label: '派送中', value: 4 },
+                { label: '已完成', value: 5 }
+            ],
+            status: '',
+            rows: [],
+            loading: false,
+            toast: { show: false, msg: '', err: false }
+        },
+        created() {
+            this.load();
+        },
+        methods: {
+            stateText(status) {
+                return { 1: '待付款', 2: '待接单', 3: '商家已接单', 4: '派送中', 5: '已完成', 6: '已取消' }[status] || '未知';
+            },
+            load() {
+                this.loading = true;
+                const params = { page: 1, pageSize: 50 };
+                if (this.status !== '') params.status = this.status;
+                axios.get('/order/userPage', { params }).then(res => {
+                    const r = res.data;
+                    if (r.code === 1) {
+                        this.rows = r.data.records || [];
+                    } else if (r.msg === 'NOTLOGIN') {
+                        location.href = './login.html';
+                    } else {
+                        this.notify(r.msg, true);
+                    }
+                }).catch(() => this.notify('网络异常', true))
+                  .finally(() => { this.loading = false; });
+            },
+            logout() {
+                axios.post('/user/logout').finally(() => {
+                    localStorage.removeItem('frontUser');
+                    location.href = './login.html';
+                });
+            },
+            notify(msg, err) {
+                this.toast = { show: true, msg: msg, err: !!err };
+                clearTimeout(this._timer);
+                this._timer = setTimeout(() => { this.toast.show = false; }, 2000);
+            }
+        }
+    });
+</script>
+    <script src="/backend/plugins/role-switch.js"></script>
+</body>
+</html>

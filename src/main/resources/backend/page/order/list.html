@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>订单明细 · 瑞吉外卖</title>
+    <link rel="stylesheet" href="../../styles/index.css">
+    <link rel="stylesheet" href="../../styles/admin.css">
+    <script src="../../plugins/vue/vue.min.js"></script>
+    <script src="../../plugins/axios/axios.min.js"></script>
+</head>
+<body>
+<div id="app" v-cloak>
+    <header class="topbar">
+        <div class="logo">
+            <span class="logo-mark">
+                <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+                    <path d="M4 11h16a8 8 0 0 1-16 0z" fill="currentColor"/>
+                </svg>
+            </span>
+            <span class="logo-text">瑞吉外卖</span>
+            <span class="logo-tag">订单明细</span>
+        </div>
+        <div class="user">
+            <span class="avatar">{{ (user.name || '员')[0] }}</span>
+            <span class="user-name">{{ user.name || '未登录' }}</span>
+            <button class="logout" @click="logout">退出登录</button>
+        </div>
+    </header>
+
+    <div class="layout">
+        <aside class="sidebar">
+            <nav>
+                <a class="nav-item" href="../../index.html">登录管理</a>
+                <a class="nav-item" href="../category/list.html">分类管理</a>
+                <a class="nav-item" href="../dish/list.html">菜品管理</a>
+                <a class="nav-item" href="../setmeal/list.html">套餐管理</a>
+                <a class="nav-item active">订单明细</a>
+            </nav>
+        </aside>
+
+        <main class="main wide">
+            <div class="page-head">
+                <div>
+                    <h1>订单明细</h1>
+                    <p class="sub">按订单号、下单时间筛选；可接单、派送、完成或取消订单。</p>
+                </div>
+            </div>
+
+            <div class="toolbar">
+                <input class="search" type="text" v-model.trim="filter.number" placeholder="订单号" @keyup.enter="search">
+                <input class="search" type="datetime-local" v-model="filter.begin" style="width:200px" title="开始时间">
+                <span style="color:#a7aeb5;font-size:12.5px">至</span>
+                <input class="search" type="datetime-local" v-model="filter.end" style="width:200px" title="结束时间">
+                <button class="btn btn-accent" @click="search">查询</button>
+                <button class="btn" @click="reset">重置</button>
+            </div>
+
+            <div class="table-card">
+                <table class="list">
+                    <thead>
+                    <tr>
+                        <th style="width:19%">订单号</th>
+                        <th style="width:17%">下单时间</th>
+                        <th style="width:24%">商品</th>
+                        <th style="width:14%">收货人</th>
+                        <th style="width:10%">金额</th>
+                        <th style="width:8%">状态</th>
+                        <th style="width:8%">操作</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr v-for="row in rows" :key="row.id">
+                        <td style="font-size:12.5px;color:#5a646d">{{ row.number }}</td>
+                        <td style="font-size:12.5px">{{ row.orderTime }}</td>
+                        <td>
+                            <div class="cell-main">
+                                <div class="meta">
+                                    <span class="cat-name" style="font-size:13px">{{ row.summary || '—' }}</span>
+                                    <small>{{ (row.orderDetails || []).map(d => d.name + '×' + d.number).join('，') }}</small>
+                                </div>
+                            </div>
+                        </td>
+                        <td style="font-size:12.5px">{{ row.consignee }}<br><span style="color:#9aa2aa">{{ row.phone }}</span></td>
+                        <td class="price">￥{{ row.amount }}</td>
+                        <td><span class="status-pill" :class="'status-' + row.status">{{ statusText(row.status) }}</span></td>
+                        <td>
+                            <div class="ops" style="flex-direction:column;gap:2px">
+                                <button class="op" v-if="row.status === 2" @click="change(row, 3)">接单</button>
+                                <button class="op" v-if="row.status === 3" @click="change(row, 4)">派送</button>
+                                <button class="op" v-if="row.status === 4" @click="change(row, 5)">完成</button>
+                                <button class="op danger" v-if="row.status !== 5 && row.status !== 6" @click="cancel(row)">取消</button>
+                                <span v-if="row.status === 5 || row.status === 6" style="color:#a7aeb5;font-size:12px">—</span>
+                            </div>
+                        </td>
+                    </tr>
+                    <tr v-if="!loading && rows.length === 0">
+                        <td colspan="7"><div class="empty">没有符合条件的订单</div></td>
+                    </tr>
+                    <tr v-if="loading">
+                        <td colspan="7"><div class="empty">加载中…</div></td>
+                    </tr>
+                    </tbody>
+                </table>
+
+                <div class="pager">
+                    <span>共 {{ total }} 条，每页 {{ pageSize }} 条</span>
+                    <div class="pages">
+                        <button :disabled="page <= 1" @click="go(page - 1)">上一页</button>
+                        <button v-for="p in pageList" :key="p" :class="{ on: p === page }" @click="go(p)">{{ p }}</button>
+                        <button :disabled="page >= totalPages" @click="go(page + 1)">下一页</button>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <div v-if="toast.show" class="toast" :class="{ err: toast.err }">{{ toast.msg }}</div>
+</div>
+
+<script>
+    new Vue({
+        el: '#app',
+        data: {
+            user: {},
+            rows: [],
+            filter: { number: '', begin: '', end: '' },
+            page: 1,
+            pageSize: 10,
+            total: 0,
+            loading: false,
+            toast: { show: false, msg: '', err: false }
+        },
+        computed: {
+            totalPages() {
+                return Math.max(1, Math.ceil(this.total / this.pageSize));
+            },
+            pageList() {
+                const list = [];
+                const start = Math.max(1, this.page - 2);
+                const end = Math.min(this.totalPages, start + 4);
+                for (let i = start; i <= end; i++) list.push(i);
+                return list;
+            }
+        },
+        created() {
+            const cached = localStorage.getItem('userInfo');
+            if (cached) this.user = JSON.parse(cached);
+            axios.get('/employee/current').then(res => {
+                if (res.data.code === 1) this.user = res.data.data; else this.toLogin();
+            }).catch(() => this.toLogin());
+            this.loadList();
+        },
+        methods: {
+            statusText(status) {
+                return { 1: '待付款', 2: '待接单', 3: '已接单', 4: '派送中', 5: '已完成', 6: '已取消' }[status] || '未知';
+            },
+            toDateTime(value) {
+                if (!value) return null;
+                // datetime-local 的值形如 2026-11-24T10:30，后端需要 yyyy-MM-dd HH:mm:ss
+                const text = value.replace('T', ' ');
+                return text.length === 16 ? text + ':00' : text;
+            },
+            loadList() {
+                this.loading = true;
+                const params = { page: this.page, pageSize: this.pageSize };
+                if (this.filter.number) params.number = this.filter.number;
+                const begin = this.toDateTime(this.filter.begin);
+                const end = this.toDateTime(this.filter.end);
+                if (begin) params.beginTime = begin;
+                if (end) params.endTime = end;
+                axios.get('/order/page', { params }).then(res => {
+                    const r = res.data;
+                    if (r.code === 1) {
+                        this.rows = r.data.records || [];
+                        this.total = r.data.total || 0;
+                    } else if (r.msg === 'NOTLOGIN') {
+                        this.toLogin();
+                    } else {
+                        this.notify(r.msg, true);
+                    }
+                }).catch(() => this.notify('网络异常', true))
+                  .finally(() => { this.loading = false; });
+            },
+            search() {
+                this.page = 1;
+                this.loadList();
+            },
+            reset() {
+                this.filter = { number: '', begin: '', end: '' };
+                this.page = 1;
+                this.loadList();
+            },
+            go(p) {
+                if (p < 1 || p > this.totalPages || p === this.page) return;
+                this.page = p;
+                this.loadList();
+            },
+            change(row, status) {
+                axios.put('/order', { id: row.id, status: status }).then(res => {
+                    if (res.data.code === 1) { this.notify('状态已更新为「' + this.statusText(status) + '」'); this.loadList(); }
+                    else { this.notify(res.data.msg, true); }
+                });
+            },
+            cancel(row) {
+                if (!confirm('确认取消订单 ' + row.number + ' 吗？')) return;
+                axios.put('/order', { id: row.id, status: 6, cancelReason: '商家取消' }).then(res => {
+                    if (res.data.code === 1) { this.notify('订单已取消'); this.loadList(); }
+                    else { this.notify(res.data.msg, true); }
+                });
+            },
+            notify(msg, err) {
+                this.toast = { show: true, msg: msg, err: !!err };
+                clearTimeout(this._timer);
+                this._timer = setTimeout(() => { this.toast.show = false; }, 2200);
+            },
+            logout() {
+                axios.post('/employee/logout').finally(() => {
+                    localStorage.removeItem('userInfo');
+                    location.href = '/backend/page/login/login.html';
+                });
+            },
+            toLogin() {
+                localStorage.removeItem('userInfo');
+                location.href = '/backend/page/login/login.html';
+            }
+        }
+    });
+</script>
+<script src="../../plugins/app-guard.js"></script>
+    <script src="/backend/plugins/role-switch.js"></script>
+</body>
+</html>

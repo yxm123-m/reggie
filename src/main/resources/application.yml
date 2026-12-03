@@ -1,0 +1,38 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: reggie
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 10MB
+  datasource:
+    druid:
+      driver-class-name: com.mysql.cj.jdbc.Driver
+      url: jdbc:mysql://localhost:3306/reggie?serverTimezone=Asia/Shanghai&useUnicode=true&characterEncoding=utf-8&zeroDateTimeBehavior=convertToNull&useSSL=false&allowPublicKeyRetrieval=true
+      username: root
+      password: "123456"
+      initial-size: 5
+      min-idle: 5
+      max-active: 20
+      validation-query: SELECT 1
+      test-while-idle: true
+
+mybatis-plus:
+  configuration:
+    # 开启驼峰命名映射：id_number -> idNumber
+    map-underscore-to-camel-case: true
+    # 控制台打印 SQL
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+  global-config:
+    banner: false
+    db-config:
+      # 主键策略：雪花算法
+      id-type: assign_id
+
+reggie:
+  # 图片上传后保存的位置（后续章节使用）
+  # 用用户目录，避免 D 盘等位置没有写权限；如需换位置直接改这里
+  path: ${user.home}/reggie/img/

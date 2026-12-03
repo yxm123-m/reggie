@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>瑞吉外卖 · 管理后台</title>
+    <link rel="stylesheet" href="./styles/index.css">
+    <script src="./plugins/vue/vue.min.js"></script>
+    <script src="./plugins/axios/axios.min.js"></script>
+</head>
+<body>
+<div id="app" v-cloak>
+    <header class="topbar">
+        <div class="logo">
+            <span class="logo-mark">
+                <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+                    <path d="M4 11h16a8 8 0 0 1-16 0z" fill="currentColor"/>
+                </svg>
+            </span>
+            <span class="logo-text">瑞吉外卖</span>
+            <span class="logo-tag">商家管理后台</span>
+            <span class="logo-tag" style="border-left:0;padding-left:0;color:#c9cfd4">v1.3 全模块</span>
+        </div>
+        <div class="user">
+            <span class="avatar">{{ (user.name || '员')[0] }}</span>
+            <span class="user-name">{{ user.name || '未登录' }}</span>
+            <button class="logout" @click="logout">退出登录</button>
+        </div>
+    </header>
+
+    <div class="layout">
+        <aside class="sidebar">
+            <nav>
+                <a class="nav-item active">登录管理</a>
+                <a class="nav-item" href="./page/category/list.html">分类管理</a>
+                <a class="nav-item" href="./page/dish/list.html">菜品管理</a>
+                <a class="nav-item" href="./page/setmeal/list.html">套餐管理</a>
+                <a class="nav-item" href="./page/order/list.html">订单明细</a>
+            </nav>
+        </aside>
+
+        <main class="main">
+            <h1>欢迎回来，{{ user.name || '管理员' }}</h1>
+            <p class="subtitle">当前登录账号：{{ user.username || '-' }}　·　登录状态保存在服务端 Session 中</p>
+
+            <div class="cards">
+                <div class="card done">
+                    <h3>项目环境搭建</h3>
+                    <p>Spring Boot + MyBatis-Plus + Druid + MySQL，静态资源映射与消息转换器配置完成。</p>
+                </div>
+                <div class="card done">
+                    <h3>员工登录</h3>
+                    <p>密码 MD5 校验、状态校验、Session 记录登录状态，登录成功后写入 localStorage 并跳转本页。</p>
+                </div>
+                <div class="card done">
+                    <h3>登录校验与退出</h3>
+                    <p>LoginCheckFilter 拦截未登录请求返回 NOTLOGIN；退出登录清除 Session。</p>
+                </div>
+                <div class="card done">
+                    <h3>分类管理</h3>
+                    <p>菜品 / 套餐分类的增删改查与分页查询。<a class="card-link" href="./page/category/list.html">进入 →</a></p>
+                </div>
+                <div class="card done">
+                    <h3>菜品管理</h3>
+                    <p>图片上传、口味维护、起售停售、批量操作。<a class="card-link" href="./page/dish/list.html">进入 →</a></p>
+                </div>
+                <div class="card done">
+                    <h3>套餐管理</h3>
+                    <p>套餐包含菜品与份数、起售停售。<a class="card-link" href="./page/setmeal/list.html">进入 →</a></p>
+                </div>
+                <div class="card done">
+                    <h3>订单明细</h3>
+                    <p>订单号 / 时间筛选，接单、派送、完成、取消。<a class="card-link" href="./page/order/list.html">进入 →</a></p>
+                </div>
+            </div>
+
+            <div class="notice">
+                <strong>用户端：</strong>手机端页面在 <a class="card-link" href="/front/index.html" target="_blank">/front/index.html</a>，
+                可用手机号 <b>13800138000</b> 获取验证码登录（验证码会显示在页面与服务端日志中），体验点餐、购物车、下单与我的订单。
+            </div>
+        </main>
+    </div>
+</div>
+
+<script>
+    new Vue({
+        el: '#app',
+        data: {
+            user: {}
+        },
+        created() {
+            // 先读取本地缓存的登录信息，避免页面闪烁
+            const cached = localStorage.getItem('userInfo');
+            if (cached) {
+                this.user = JSON.parse(cached);
+            }
+            // 再向服务端确认登录状态：未登录会返回 NOTLOGIN，跳回登录页
+            axios.get('/employee/current').then(res => {
+                const r = res.data;
+                if (r.code === 1) {
+                    this.user = r.data;
+                    localStorage.setItem('userInfo', JSON.stringify(r.data));
+                } else {
+                    this.toLogin();
+                }
+            }).catch(() => this.toLogin());
+        },
+        methods: {
+            logout() {
+                axios.post('/employee/logout').then(() => {
+                    localStorage.removeItem('userInfo');
+                    window.location.href = '/backend/page/login/login.html';
+                }).catch(() => {
+                    localStorage.removeItem('userInfo');
+                    window.location.href = '/backend/page/login/login.html';
+                });
+            },
+            toLogin() {
+                localStorage.removeItem('userInfo');
+                window.location.href = '/backend/page/login/login.html';
+            }
+        }
+    });
+</script>
+<script src="./plugins/app-guard.js"></script>
+    <script src="/backend/plugins/role-switch.js"></script>
+</body>
+</html>

@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>菜品管理 · 瑞吉外卖</title>
+    <link rel="stylesheet" href="../../styles/index.css">
+    <link rel="stylesheet" href="../../styles/admin.css">
+    <script src="../../plugins/vue/vue.min.js"></script>
+    <script src="../../plugins/axios/axios.min.js"></script>
+</head>
+<body>
+<div id="app" v-cloak>
+    <header class="topbar">
+        <div class="logo">
+            <span class="logo-mark">
+                <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+                    <path d="M4 11h16a8 8 0 0 1-16 0z" fill="currentColor"/>
+                </svg>
+            </span>
+            <span class="logo-text">瑞吉外卖</span>
+            <span class="logo-tag">菜品管理</span>
+        </div>
+        <div class="user">
+            <span class="avatar">{{ (user.name || '员')[0] }}</span>
+            <span class="user-name">{{ user.name || '未登录' }}</span>
+            <button class="logout" @click="logout">退出登录</button>
+        </div>
+    </header>
+
+    <div class="layout">
+        <aside class="sidebar">
+            <nav>
+                <a class="nav-item" href="../../index.html">登录管理</a>
+                <a class="nav-item" href="../category/list.html">分类管理</a>
+                <a class="nav-item active">菜品管理</a>
+                <a class="nav-item" href="../setmeal/list.html">套餐管理</a>
+                <a class="nav-item" href="../order/list.html">订单明细</a>
+            </nav>
+        </aside>
+
+        <main class="main wide">
+            <div class="page-head">
+                <div>
+                    <h1>菜品管理</h1>
+                    <p class="sub">维护菜品信息、图片与口味；停售的菜品不会展示在用户端。</p>
+                </div>
+            </div>
+
+            <div class="toolbar">
+                <select v-model="filter.categoryId" @change="search">
+                    <option value="">全部分类</option>
+                    <option v-for="c in categories" :key="c.id" :value="c.id">{{ c.name }}</option>
+                </select>
+                <input class="search" type="text" v-model.trim="filter.name" placeholder="按菜品名称搜索" @keyup.enter="search">
+                <button class="btn" @click="search">查询</button>
+                <span class="spacer"></span>
+                <button class="btn" :disabled="selected.length === 0" @click="batchStatus(1)">批量起售</button>
+                <button class="btn" :disabled="selected.length === 0" @click="batchStatus(0)">批量停售</button>
+                <button class="btn" :disabled="selected.length === 0" @click="batchDelete">批量删除</button>
+                <button class="btn btn-accent" @click="openAdd">＋ 新增菜品</button>
+            </div>
+
+            <div class="table-card">
+                <table class="list">
+                    <thead>
+                    <tr>
+                        <th class="col-check">
+                            <input type="checkbox" :checked="allChecked" @change="toggleAll">
+                        </th>
+                        <th style="width:34%">菜品名称</th>
+                        <th style="width:14%">分类</th>
+                        <th style="width:12%">售价</th>
+                        <th style="width:14%">售卖状态</th>
+                        <th style="width:16%">更新时间</th>
+                        <th style="width:12%">操作</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr v-for="row in rows" :key="row.id">
+                        <td class="col-check">
+                            <input type="checkbox" :value="row.id" v-model="selected">
+                        </td>
+                        <td>
+                            <div class="cell-main">
+                                <img v-if="row.image" class="thumb" :src="imageUrl(row.image)" :alt="row.name">
+                                <span v-else class="thumb-ph">{{ row.name[0] }}</span>
+                                <div class="meta">
+                                    <span class="cat-name">{{ row.name }}</span>
+                                    <small>{{ row.description || '暂无描述' }}</small>
+                                </div>
+                            </div>
+                        </td>
+                        <td>{{ row.categoryName || '-' }}</td>
+                        <td class="price">￥{{ row.price }}</td>
+                        <td>
+                            <button class="state-btn" :class="row.status === 1 ? 'on' : 'off'"
+                                    @click="toggleStatus(row)">
+                                {{ row.status === 1 ? '起售中' : '已停售' }}
+                            </button>
+                        </td>
+                        <td>{{ row.updateTime }}</td>
+                        <td>
+                            <div class="ops">
+                                <button class="op" @click="openEdit(row)">修改</button>
+                                <button class="op danger" @click="removeOne(row)">删除</button>
+                            </div>
+                        </td>
+                    </tr>
+                    <tr v-if="!loading && rows.length === 0">
+                        <td colspan="7">
+                            <div class="empty">暂无菜品，点击右上角「新增菜品」添加</div>
+                        </td>
+                    </tr>
+                    <tr v-if="loading">
+                        <td colspan="7">
+                            <div class="empty">加载中…</div>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+
+                <div class="pager">
+                    <span>共 {{ total }} 条，每页 {{ pageSize }} 条</span>
+                    <div class="pages">
+                        <button :disabled="page <= 1" @click="go(page - 1)">上一页</button>
+                        <button v-for="p in pageList" :key="p" :class="{ on: p === page }" @click="go(p)">{{ p }}</button>
+                        <button :disabled="page >= totalPages" @click="go(page + 1)">下一页</button>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- 新增 / 修改菜品 -->
+    <div class="mask" v-if="dialog.visible" @click.self="closeDialog">
+        <div class="dialog" style="max-width: 560px">
+            <header>
+                <h3>{{ dialog.mode === 'add' ? '新增菜品' : '修改菜品' }}</h3>
+                <p>带 * 的为必填项，图片会通过 /common/upload 上传</p>
+            </header>
+            <div class="body">
+                <div class="form-row">
+                    <label>菜品名称</label>
+                    <input type="text" v-model.trim="dialog.name" maxlength="30" placeholder="例如：水煮鱼">
+                </div>
+                <div class="form-row">
+                    <label>菜品分类</label>
+                    <select v-model="dialog.categoryId">
+                        <option v-for="c in categories" :key="c.id" :value="c.id">{{ c.name }}</option>
+                    </select>
+                </div>
+                <div class="form-row">
+                    <label>菜品价格</label>
+                    <input type="number" v-model="dialog.price" min="0" step="0.01" placeholder="0.00">
+                </div>
+                <div class="form-row">
+                    <label>菜品图片</label>
+                    <div class="uploader">
+                        <div class="preview">
+                            <img v-if="dialog.image" :src="imageUrl(dialog.image)" alt="菜品图片">
+                            <span v-else>暂无图片</span>
+                        </div>
+                        <label class="btn pick">
+                            {{ uploading ? '上传中…' : '选择图片' }}
+                            <input type="file" accept="image/*" @change="upload" :disabled="uploading">
+                        </label>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <label>菜品描述</label>
+                    <textarea v-model.trim="dialog.description" maxlength="120" placeholder="一句话介绍这道菜"></textarea>
+                </div>
+                <div class="form-row">
+                    <label>口味</label>
+                    <div style="display:grid;gap:8px">
+                        <div class="flavor-row" v-for="(f, i) in dialog.flavors" :key="i">
+                            <input type="text" v-model.trim="f.name" placeholder="名称，如 辣度">
+                            <input type="text" v-model.trim="f.value" placeholder="选项，用逗号分隔：不辣,微辣,重辣">
+                            <button class="del" type="button" @click="dialog.flavors.splice(i, 1)">×</button>
+                        </div>
+                        <button class="add-flavor" type="button" @click="dialog.flavors.push({ name: '', value: '' })">
+                            ＋ 添加口味
+                        </button>
+                        <p class="form-note">口味可以不填；多个选项用英文逗号分隔。</p>
+                    </div>
+                </div>
+                <div class="tip">{{ dialog.error }}</div>
+            </div>
+            <footer>
+                <button class="btn" @click="closeDialog">取消</button>
+                <button class="btn btn-accent" :disabled="dialog.saving" @click="submit">
+                    {{ dialog.saving ? '保存中…' : '保存' }}
+                </button>
+            </footer>
+        </div>
+    </div>
+
+    <div v-if="toast.show" class="toast" :class="{ err: toast.err }">{{ toast.msg }}</div>
+</div>
+
+<script>
+    new Vue({
+        el: '#app',
+        data: {
+            user: {},
+            categories: [],
+            rows: [],
+            selected: [],
+            filter: { categoryId: '', name: '' },
+            page: 1,
+            pageSize: 10,
+            total: 0,
+            loading: false,
+            uploading: false,
+            dialog: { visible: false, mode: 'add', id: null, name: '', categoryId: '', price: '', image: '', description: '', flavors: [], error: '', saving: false },
+            toast: { show: false, msg: '', err: false }
+        },
+        computed: {
+            totalPages() {
+                return Math.max(1, Math.ceil(this.total / this.pageSize));
+            },
+            pageList() {
+                const list = [];
+                const start = Math.max(1, this.page - 2);
+                const end = Math.min(this.totalPages, start + 4);
+                for (let i = start; i <= end; i++) list.push(i);
+                return list;
+            },
+            allChecked() {
+                return this.rows.length > 0 && this.selected.length === this.rows.length;
+            }
+        },
+        created() {
+            const cached = localStorage.getItem('userInfo');
+            if (cached) this.user = JSON.parse(cached);
+            axios.get('/employee/current').then(res => {
+                if (res.data.code === 1) {
+                    this.user = res.data.data;
+                } else {
+                    this.toLogin();
+                }
+            }).catch(() => this.toLogin());
+            this.loadCategories();
+            this.loadList();
+        },
+        methods: {
+            imageUrl(name) {
+                return '/common/download?name=' + name;
+            },
+            loadCategories() {
+                axios.get('/category/list', { params: { type: 1 } }).then(res => {
+                    if (res.data.code === 1) this.categories = res.data.data;
+                });
+            },
+            loadList() {
+                this.loading = true;
+                const params = { page: this.page, pageSize: this.pageSize };
+                if (this.filter.name) params.name = this.filter.name;
+                axios.get('/dish/page', { params }).then(res => {
+                    const r = res.data;
+                    if (r.code !== 1) {
+                        if (r.msg === 'NOTLOGIN') this.toLogin(); else this.notify(r.msg, true);
+                        return;
+                    }
+                    let records = r.data.records || [];
+                    // 分类筛选在前端完成，避免后端再扩展参数
+                    if (this.filter.categoryId !== '') {
+                        records = records.filter(d => String(d.categoryId) === String(this.filter.categoryId));
+                    }
+                    this.rows = records;
+                    this.total = this.filter.categoryId === '' ? (r.data.total || 0) : records.length;
+                    this.selected = [];
+                }).catch(() => this.notify('网络异常', true))
+                  .finally(() => { this.loading = false; });
+            },
+            search() {
+                this.page = 1;
+                this.loadList();
+            },
+            go(p) {
+                if (p < 1 || p > this.totalPages || p === this.page) return;
+                this.page = p;
+                this.loadList();
+            },
+            toggleAll(e) {
+                this.selected = e.target.checked ? this.rows.map(r => r.id) : [];
+            },
+            openAdd() {
+                this.dialog = {
+                    visible: true, mode: 'add', id: null, name: '',
+                    categoryId: this.categories.length ? this.categories[0].id : '',
+                    price: '', image: '', description: '', flavors: [], error: '', saving: false
+                };
+            },
+            openEdit(row) {
+                axios.get('/dish/' + row.id).then(res => {
+                    if (res.data.code !== 1) { this.notify(res.data.msg, true); return; }
+                    const d = res.data.data;
+                    this.dialog = {
+                        visible: true, mode: 'edit', id: d.id, name: d.name, categoryId: d.categoryId,
+                        price: d.price, image: d.image, description: d.description || '',
+                        flavors: (d.flavors || []).map(f => ({ name: f.name, value: f.value })),
+                        error: '', saving: false
+                    };
+                });
+            },
+            closeDialog() {
+                this.dialog.visible = false;
+            },
+            upload(e) {
+                const file = e.target.files && e.target.files[0];
+                if (!file) return;
+                const data = new FormData();
+                data.append('file', file);
+                this.uploading = true;
+                axios.post('/common/upload', data, { headers: { 'Content-Type': 'multipart/form-data' } })
+                    .then(res => {
+                        if (res.data.code === 1) {
+                            this.dialog.image = res.data.data;
+                            this.notify('图片上传成功');
+                        } else {
+                            this.notify(res.data.msg || '上传失败', true);
+                        }
+                    })
+                    .catch(() => this.notify('上传失败，请检查图片大小', true))
+                    .finally(() => { this.uploading = false; e.target.value = ''; });
+            },
+            submit() {
+                this.dialog.error = '';
+                if (!this.dialog.name) { this.dialog.error = '请输入菜品名称'; return; }
+                if (!this.dialog.categoryId) { this.dialog.error = '请选择菜品分类'; return; }
+                if (this.dialog.price === '' || Number(this.dialog.price) < 0) { this.dialog.error = '请输入正确的价格'; return; }
+
+                const payload = {
+                    id: this.dialog.id,
+                    name: this.dialog.name,
+                    categoryId: this.dialog.categoryId,
+                    price: Number(this.dialog.price),
+                    image: this.dialog.image || null,
+                    description: this.dialog.description,
+                    status: this.dialog.mode === 'edit' ? 1 : 1,
+                    sort: 0,
+                    flavors: this.dialog.flavors
+                        .filter(f => f.name && f.value)
+                        .map(f => ({ name: f.name, value: f.value }))
+                };
+                this.dialog.saving = true;
+                const req = this.dialog.mode === 'add' ? axios.post('/dish', payload) : axios.put('/dish', payload);
+                req.then(res => {
+                    const r = res.data;
+                    if (r.code === 1) {
+                        this.dialog.visible = false;
+                        this.notify(r.msg || '保存成功');
+                        this.loadList();
+                    } else if (r.msg === 'NOTLOGIN') {
+                        this.toLogin();
+                    } else {
+                        this.dialog.error = r.msg || '保存失败';
+                    }
+                }).catch(() => { this.dialog.error = '网络异常，请稍后重试'; })
+                  .finally(() => { this.dialog.saving = false; });
+            },
+            toggleStatus(row) {
+                const status = row.status === 1 ? 0 : 1;
+                axios.post('/dish/status/' + status, null, { params: { ids: row.id } }).then(res => {
+                    if (res.data.code === 1) {
+                        row.status = status;
+                        this.notify(res.data.data || '状态已更新');
+                    } else {
+                        this.notify(res.data.msg, true);
+                    }
+                });
+            },
+            batchStatus(status) {
+                axios.post('/dish/status/' + status, null, { params: { ids: this.selected.join(',') } }).then(res => {
+                    if (res.data.code === 1) {
+                        this.notify(res.data.data || '操作成功');
+                        this.loadList();
+                    } else {
+                        this.notify(res.data.msg, true);
+                    }
+                });
+            },
+            removeOne(row) {
+                if (!confirm('确认删除菜品「' + row.name + '」吗？')) return;
+                axios.delete('/dish', { params: { ids: row.id } }).then(res => {
+                    if (res.data.code === 1) { this.notify('删除成功'); this.loadList(); }
+                    else { this.notify(res.data.msg, true); }
+                });
+            },
+            batchDelete() {
+                if (!confirm('确认删除选中的 ' + this.selected.length + ' 个菜品吗？')) return;
+                axios.delete('/dish', { params: { ids: this.selected.join(',') } }).then(res => {
+                    if (res.data.code === 1) { this.notify('删除成功'); this.loadList(); }
+                    else { this.notify(res.data.msg, true); }
+                });
+            },
+            notify(msg, err) {
+                this.toast = { show: true, msg: msg, err: !!err };
+                clearTimeout(this._timer);
+                this._timer = setTimeout(() => { this.toast.show = false; }, 2200);
+            },
+            logout() {
+                axios.post('/employee/logout').finally(() => {
+                    localStorage.removeItem('userInfo');
+                    location.href = '/backend/page/login/login.html';
+                });
+            },
+            toLogin() {
+                localStorage.removeItem('userInfo');
+                location.href = '/backend/page/login/login.html';
+            }
+        }
+    });
+</script>
+<script src="../../plugins/app-guard.js"></script>
+    <script src="/backend/plugins/role-switch.js"></script>
+</body>
+</html>

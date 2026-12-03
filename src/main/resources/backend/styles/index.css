@@ -1,0 +1,276 @@
+/* ================= 瑞吉外卖 · 后台首页样式 ================= */
+:root {
+    --ink: #12171c;
+    --accent: #d9503c;
+    --text: #1c2126;
+    --muted: #869099;
+    --line: #e8ebee;
+    --bg: #f5f5f3;
+}
+
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+[v-cloak] {
+    display: none;
+}
+
+body {
+    font-family: "PingFang SC", "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+}
+
+/* 顶栏 */
+.topbar {
+    height: 64px;
+    background: #fff;
+    border-bottom: 1px solid var(--line);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 28px;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+}
+
+.logo {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.logo-mark {
+    width: 32px;
+    height: 32px;
+    border-radius: 9px;
+    display: grid;
+    place-items: center;
+    color: #fff;
+    background: linear-gradient(145deg, var(--accent), #bd3f2d);
+}
+
+.logo-text {
+    font-size: 17px;
+    font-weight: 600;
+    letter-spacing: 2px;
+}
+
+.logo-tag {
+    font-size: 12px;
+    color: var(--muted);
+    padding-left: 10px;
+    border-left: 1px solid var(--line);
+    letter-spacing: 1px;
+}
+
+.user {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.avatar {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background: rgba(217, 80, 60, .10);
+    color: var(--accent);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.user-name {
+    font-size: 13.5px;
+    color: #414a52;
+}
+
+.logout {
+    margin-left: 8px;
+    height: 32px;
+    padding: 0 14px;
+    border-radius: 8px;
+    border: 1px solid var(--line);
+    background: #fff;
+    font-size: 12.5px;
+    color: #5b656e;
+    cursor: pointer;
+    font-family: inherit;
+    transition: all .16s;
+}
+
+.logout:hover {
+    border-color: rgba(217, 80, 60, .5);
+    color: var(--accent);
+    background: rgba(217, 80, 60, .04);
+}
+
+/* 布局 */
+.layout {
+    display: flex;
+    min-height: calc(100vh - 64px);
+}
+
+.sidebar {
+    width: 196px;
+    background: var(--ink);
+    padding: 18px 12px;
+    flex: none;
+}
+
+.sidebar nav {
+    display: grid;
+    gap: 4px;
+}
+
+.nav-item {
+    display: block;
+    padding: 11px 14px;
+    border-radius: 9px;
+    font-size: 13.5px;
+    color: rgba(255, 255, 255, .62);
+    text-decoration: none;
+    letter-spacing: .5px;
+    transition: all .16s;
+}
+
+.nav-item.active {
+    background: rgba(255, 255, 255, .10);
+    color: #fff;
+    box-shadow: inset 2px 0 0 var(--accent);
+}
+
+.nav-item.disabled {
+    color: rgba(255, 255, 255, .26);
+    cursor: not-allowed;
+}
+
+/* 主内容 */
+.main {
+    flex: 1;
+    padding: 36px 40px 56px;
+    max-width: 1080px;
+}
+
+.main h1 {
+    font-size: 24px;
+    font-weight: 600;
+    letter-spacing: .5px;
+}
+
+.subtitle {
+    margin-top: 8px;
+    font-size: 13px;
+    color: var(--muted);
+}
+
+.cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(215px, 1fr));
+    gap: 16px;
+    margin-top: 28px;
+}
+
+.card {
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 20px;
+    position: relative;
+    transition: box-shadow .18s, transform .18s;
+}
+
+.card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 18px 34px -26px rgba(18, 23, 28, .5);
+}
+
+.card h3 {
+    font-size: 15px;
+    font-weight: 600;
+    margin-bottom: 8px;
+}
+
+.card p {
+    font-size: 12.8px;
+    line-height: 1.75;
+    color: #6f7982;
+}
+
+.card-link {
+    color: var(--accent);
+    text-decoration: none;
+    font-size: 12.5px;
+    border-bottom: 1px solid rgba(217, 80, 60, .3);
+}
+
+.card-link:hover {
+    border-bottom-color: var(--accent);
+}
+
+.notice {
+    margin-top: 22px;
+    padding: 16px 18px;
+    border-radius: 12px;
+    background: rgba(217, 80, 60, .05);
+    border: 1px solid rgba(217, 80, 60, .14);
+    font-size: 12.8px;
+    line-height: 1.8;
+    color: #6a534f;
+}
+
+.notice strong {
+    color: var(--accent);
+    font-weight: 600;
+}
+
+@media (max-width: 760px) {
+    .topbar {
+        padding: 0 14px;
+        gap: 8px;
+    }
+
+    .logo {
+        gap: 8px;
+        min-width: 0;
+    }
+
+    .logo-text {
+        font-size: 15px;
+        letter-spacing: 1px;
+        white-space: nowrap;
+    }
+
+    .logo-tag {
+        display: none;
+    }
+
+    .user {
+        gap: 6px;
+    }
+
+    .user-name {
+        display: none;
+    }
+
+    .logout {
+        padding: 0 10px;
+        white-space: nowrap;
+    }
+
+    .sidebar {
+        display: none;
+    }
+
+    .main {
+        padding: 24px 20px 40px;
+    }
+}

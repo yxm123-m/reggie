@@ -1,0 +1,166 @@
+package com.itheima.reggie.controller;
+
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.itheima.reggie.common.PasswordPolicy;
+import com.itheima.reggie.common.R;
+import com.itheima.reggie.entity.Employee;
+import com.itheima.reggie.service.EmployeeService;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.util.DigestUtils;
+import org.springframework.util.StringUtils;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import javax.servlet.http.HttpServletRequest;
+import javax.servlet.http.HttpSession;
+
+/**
+ * 员工管理：登录 / 退出（课件 10.3.1 登录管理）
+ */
+@Slf4j
+@RestController
+@RequestMapping("/employee")
+public class EmployeeController {
+
+    private static final String SESSION_EMPLOYEE = "employee";
+
+    @Autowired
+    private EmployeeService employeeService;
+
+    /**
+     * 员工登录
+     * 1. 将页面提交的密码进行 MD5 加密
+     * 2. 根据用户名查询数据库
+     * 3. 密码比对 / 状态校验
+     * 4. 登录成功后将员工 id 存入 Session
+     */
+    @PostMapping("/login")
+    public R<Employee> login(HttpServletRequest request, @RequestBody Employee employee) {
+        // 0. 先按密码策略做一次前置校验：长度 ≥ 8 位且包含特殊字符
+        //    说明：密码区分大小写 —— 下游 MD5 对原样字符串计算，Abc@1234 与 abc@1234 是两个不同的密码
+        String policyError = PasswordPolicy.validate(employee.getPassword());
+        if (policyError != null) {
+            // 登录页只给统一规则提示，不逐一列举差在哪，避免泄露过多细节
+            return R.error(PasswordPolicy.RULE_TEXT);
+        }
+
+        // 1. 页面提交的明文密码进行 MD5 加密
+        String password = employee.getPassword();
+        password = DigestUtils.md5DigestAsHex(password.getBytes());
+
+        // 2. 根据用户名查询数据库；也允许直接用手机号登录
+        LambdaQueryWrapper<Employee> queryWrapper = new LambdaQueryWrapper<>();
+        queryWrapper.eq(Employee::getUsername, employee.getUsername());
+        Employee emp = employeeService.getOne(queryWrapper, false);
+
+        if (emp == null && StringUtils.hasText(employee.getUsername())) {
+            LambdaQueryWrapper<Employee> phoneWrapper = new LambdaQueryWrapper<>();
+            phoneWrapper.eq(Employee::getPhone, employee.getUsername());
+            emp = employeeService.getOne(phoneWrapper, false);
+        }
+
+        // 3. 没有查询到则直接返回登录失败
+        if (emp == null) {
+            return R.error("登录失败");
+        }
+
+        // 4. 密码比对，不一致则返回登录失败
+        if (!emp.getPassword().equals(password)) {
+            return R.error("登录失败");
+        }
+
+        // 5. 查看员工状态，被禁用则返回
+        if (emp.getStatus() != null && emp.getStatus() == 0) {
+            return R.error("账号已禁用");
+        }
+
+        // 6. 登录成功，将员工 id 存入 Session，并把员工信息（密码已置空）返回给页面
+        request.getSession().setAttribute(SESSION_EMPLOYEE, emp.getId());
+        emp.setPassword(null);
+        log.info("员工登录成功：{}", emp.getUsername());
+        return R.success(emp);
+    }
+
+    /**
+     * 员工注册（管理端自主注册，注册后默认为启用状态）
+     */
+    @PostMapping("/register")
+    public R<String> register(@RequestBody Employee employee) {
+        if (!StringUtils.hasText(employee.getUsername()) || !StringUtils.hasText(employee.getPassword())) {
+            return R.error("用户名和密码不能为空");
+        }
+        // 密码策略校验：至少 8 位 + 必须含特殊字符（区分大小写）
+        String policyError = PasswordPolicy.validate(employee.getPassword());
+        if (policyError != null) {
+            return R.error(policyError);
+        }
+
+        // 用户名唯一性校验
+        LambdaQueryWrapper<Employee> queryWrapper = new LambdaQueryWrapper<>();
+        queryWrapper.eq(Employee::getUsername, employee.getUsername());
+        if (employeeService.count(queryWrapper) > 0) {
+            return R.error("用户名已存在");
+        }
+
+        // 补齐非空字段，密码 MD5 加密后入库
+        if (!StringUtils.hasText(employee.getName())) {
+            employee.setName(employee.getUsername());
+        }
+        if (!StringUtils.hasText(employee.getPhone())) {
+            employee.setPhone("13800000000");
+        }
+        if (!StringUtils.hasText(employee.getSex())) {
+            employee.setSex("1");
+        }
+        if (!StringUtils.hasText(employee.getIdNumber())) {
+            employee.setIdNumber("110101199001010000");
+        }
+        employee.setId(null);
+        employee.setStatus(1);
+        employee.setPassword(DigestUtils.md5DigestAsHex(employee.getPassword().getBytes()));
+
+        try {
+            employeeService.save(employee);
+        } catch (DataIntegrityViolationException e) {
+            // 并发注册时靠数据库唯一索引 idx_username 兜底
+            log.warn("注册失败，用户名已存在：{}", employee.getUsername());
+            return R.error("用户名已存在");
+        }
+        log.info("员工注册成功：{}", employee.getUsername());
+        return R.success("注册成功");
+    }
+
+    /**
+     * 员工退出：清除 Session 中的登录状态
+     */
+    @PostMapping("/logout")
+    public R<String> logout(HttpServletRequest request) {
+        HttpSession session = request.getSession(false);
+        if (session != null) {
+            session.removeAttribute(SESSION_EMPLOYEE);
+        }
+        return R.success("退出成功");
+    }
+
+    /**
+     * 获取当前登录员工（供首页显示登录人、演示过滤器使用）
+     */
+    @GetMapping("/current")
+    public R<Employee> current(HttpServletRequest request) {
+        Object id = request.getSession().getAttribute(SESSION_EMPLOYEE);
+        if (id == null) {
+            return R.error("NOTLOGIN");
+        }
+        Employee employee = employeeService.getById((Long) id);
+        if (employee == null) {
+            return R.error("NOTLOGIN");
+        }
+        employee.setPassword(null);
+        return R.success(employee);
+    }
+}

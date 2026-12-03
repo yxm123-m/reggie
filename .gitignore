@@ -1,0 +1,10 @@
+target/
+out/
+logs/
+data/
+*.log
+*.iml
+.idea/*
+!.idea/runConfigurations/
+.DS_Store
+*.class

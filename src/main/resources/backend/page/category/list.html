@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>分类管理 · 瑞吉外卖</title>
+    <link rel="stylesheet" href="../../styles/index.css">
+    <link rel="stylesheet" href="../../styles/admin.css">
+    <script src="../../plugins/vue/vue.min.js"></script>
+    <script src="../../plugins/axios/axios.min.js"></script>
+</head>
+<body>
+<div id="app" v-cloak>
+    <header class="topbar">
+        <div class="logo">
+            <span class="logo-mark">
+                <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+                    <path d="M4 11h16a8 8 0 0 1-16 0z" fill="currentColor"/>
+                </svg>
+            </span>
+            <span class="logo-text">瑞吉外卖</span>
+            <span class="logo-tag">分类管理</span>
+        </div>
+        <div class="user">
+            <span class="avatar">{{ (user.name || '员')[0] }}</span>
+            <span class="user-name">{{ user.name || '未登录' }}</span>
+            <button class="logout" @click="logout">退出登录</button>
+        </div>
+    </header>
+
+    <div class="layout">
+        <aside class="sidebar">
+            <nav>
+                <a class="nav-item" href="../../index.html">登录管理</a>
+                <a class="nav-item active">分类管理</a>
+                <a class="nav-item" href="../dish/list.html">菜品管理</a>
+                <a class="nav-item" href="../setmeal/list.html">套餐管理</a>
+                <a class="nav-item" href="../order/list.html">订单明细</a>
+            </nav>
+        </aside>
+
+        <main class="main wide">
+            <div class="page-head">
+                <div>
+                    <h1>分类管理</h1>
+                    <p class="sub">菜品分类用于归类菜品，套餐分类用于归类套餐；用户端按下单分类展示商品。</p>
+                </div>
+            </div>
+
+            <div class="toolbar">
+                <div class="tabs">
+                    <button :class="{ active: type === '' }" @click="switchTab('')">全部</button>
+                    <button :class="{ active: type === 1 }" @click="switchTab(1)">菜品分类</button>
+                    <button :class="{ active: type === 2 }" @click="switchTab(2)">套餐分类</button>
+                </div>
+                <span class="spacer"></span>
+                <button class="btn btn-ghost" @click="openAdd(1)">＋ 新增菜品分类</button>
+                <button class="btn btn-primary" @click="openAdd(2)">＋ 新增套餐分类</button>
+            </div>
+
+            <div class="table-card">
+                <table class="list">
+                    <thead>
+                    <tr>
+                        <th style="width:34%">分类名称</th>
+                        <th style="width:16%">类型</th>
+                        <th style="width:14%">排序</th>
+                        <th style="width:22%">更新时间</th>
+                        <th style="width:14%">操作</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr v-for="row in records" :key="row.id">
+                        <td class="cat-name">{{ row.name }}</td>
+                        <td>
+                            <span class="tag" :class="row.type === 1 ? 'dish' : 'setmeal'">
+                                {{ row.type === 1 ? '菜品分类' : '套餐分类' }}
+                            </span>
+                        </td>
+                        <td>{{ row.sort }}</td>
+                        <td>{{ row.updateTime }}</td>
+                        <td>
+                            <div class="ops">
+                                <button class="op" @click="openEdit(row)">修改</button>
+                                <button class="op danger" @click="del(row)">删除</button>
+                            </div>
+                        </td>
+                    </tr>
+                    <tr v-if="!loading && records.length === 0">
+                        <td colspan="5">
+                            <div class="empty">暂无分类数据，点击右上角「新增分类」添加一条</div>
+                        </td>
+                    </tr>
+                    <tr v-if="loading">
+                        <td colspan="5">
+                            <div class="empty">加载中…</div>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+
+                <div class="pager">
+                    <span>共 {{ total }} 条，每页 {{ pageSize }} 条</span>
+                    <div class="pages">
+                        <button :disabled="page <= 1" @click="go(page - 1)">上一页</button>
+                        <button v-for="p in pageList" :key="p" :class="{ on: p === page }" @click="go(p)">{{ p }}</button>
+                        <button :disabled="page >= totalPages" @click="go(page + 1)">下一页</button>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- 新增 / 修改 弹窗 -->
+    <div class="mask" v-if="dialog.visible" @click.self="closeDialog">
+        <div class="dialog">
+            <header>
+                <h3>{{ dialog.mode === 'add' ? '新增' : '修改' }}{{ dialog.type === 1 ? '菜品分类' : '套餐分类' }}</h3>
+                <p>{{ dialog.mode === 'add' ? '分类名称不可与已有分类重复' : '修改后立即生效' }}</p>
+            </header>
+            <div class="body">
+                <div class="form-row">
+                    <label>分类名称</label>
+                    <input type="text" v-model.trim="dialog.name" maxlength="20" placeholder="例如：川湘菜 / 商务套餐"
+                           @keyup.enter="submit(false)">
+                </div>
+                <div class="form-row">
+                    <label>排序</label>
+                    <input type="number" v-model.number="dialog.sort" min="0" placeholder="数字越小越靠前"
+                           @keyup.enter="submit(false)">
+                </div>
+                <div class="tip">{{ dialog.error }}</div>
+            </div>
+            <footer>
+                <button class="btn" @click="closeDialog">取消</button>
+                <button class="btn btn-accent" :disabled="dialog.saving" @click="submit(false)">
+                    {{ dialog.saving ? '保存中…' : '确定' }}
+                </button>
+                <button class="btn btn-dark" v-if="dialog.mode === 'add'" :disabled="dialog.saving" @click="submit(true)">
+                    保存并继续添加
+                </button>
+            </footer>
+        </div>
+    </div>
+
+    <div v-if="toast.show" class="toast" :class="{ err: toast.err }">{{ toast.msg }}</div>
+</div>
+
+<script>
+    new Vue({
+        el: '#app',
+        data: {
+            user: {},
+            type: '',
+            page: 1,
+            pageSize: 10,
+            total: 0,
+            records: [],
+            loading: false,
+            dialog: { visible: false, mode: 'add', type: 1, id: null, name: '', sort: 0, error: '', saving: false },
+            toast: { show: false, msg: '', err: false }
+        },
+        computed: {
+            totalPages() {
+                return Math.max(1, Math.ceil(this.total / this.pageSize));
+            },
+            pageList() {
+                const pages = [];
+                const start = Math.max(1, this.page - 2);
+                const end = Math.min(this.totalPages, start + 4);
+                for (let i = start; i <= end; i++) pages.push(i);
+                return pages;
+            }
+        },
+        created() {
+            const cached = localStorage.getItem('userInfo');
+            if (cached) this.user = JSON.parse(cached);
+            axios.get('/employee/current').then(res => {
+                if (res.data.code === 1) {
+                    this.user = res.data.data;
+                    localStorage.setItem('userInfo', JSON.stringify(res.data.data));
+                } else {
+                    this.toLogin();
+                }
+            }).catch(() => this.toLogin());
+            this.loadList();
+        },
+        methods: {
+            /* 分页查询 */
+            loadList() {
+                this.loading = true;
+                const params = { page: this.page, pageSize: this.pageSize };
+                if (this.type !== '') params.type = this.type;
+                axios.get('/category/page', { params }).then(res => {
+                    const r = res.data;
+                    if (r.code === 1) {
+                        this.records = r.data.records || [];
+                        this.total = r.data.total || 0;
+                    } else if (r.msg === 'NOTLOGIN') {
+                        this.toLogin();
+                    } else {
+                        this.notify(r.msg || '查询失败', true);
+                    }
+                }).catch(() => this.notify('网络异常，请确认服务已启动', true))
+                  .finally(() => { this.loading = false; });
+            },
+            switchTab(t) {
+                this.type = t;
+                this.page = 1;
+                this.loadList();
+            },
+            go(p) {
+                if (p < 1 || p > this.totalPages || p === this.page) return;
+                this.page = p;
+                this.loadList();
+            },
+            openAdd(type) {
+                this.dialog = {
+                    visible: true, mode: 'add', type: type, id: null, name: '', sort: 0,
+                    error: '', saving: false
+                };
+            },
+            openEdit(row) {
+                this.dialog = {
+                    visible: true, mode: 'edit', type: row.type, id: row.id,
+                    name: row.name, sort: row.sort, error: '', saving: false
+                };
+            },
+            closeDialog() {
+                this.dialog.visible = false;
+            },
+            /* 新增：POST /category；修改：PUT /category */
+            submit(keepOpen) {
+                this.dialog.error = '';
+                if (!this.dialog.name) {
+                    this.dialog.error = '请输入分类名称';
+                    return;
+                }
+                const payload = {
+                    id: this.dialog.id,
+                    type: this.dialog.type,
+                    name: this.dialog.name,
+                    sort: this.dialog.sort === '' || this.dialog.sort === null ? 0 : this.dialog.sort
+                };
+                this.dialog.saving = true;
+                const req = this.dialog.mode === 'add'
+                    ? axios.post('/category', payload)
+                    : axios.put('/category', payload);
+                req.then(res => {
+                    const r = res.data;
+                    if (r.code === 1) {
+                        if (keepOpen === true) {
+                            // 点「保存并继续添加」：清空表单，弹窗不关闭，方便连续录入
+                            this.dialog.name = '';
+                            this.dialog.sort = 0;
+                            this.dialog.error = '';
+                            this.notify(r.msg || '新增分类成功');
+                            this.page = 1;
+                            this.loadList();
+                        } else {
+                            this.dialog.visible = false;
+                            this.notify(r.msg || '操作成功');
+                            this.loadList();
+                        }
+                    } else if (r.msg === 'NOTLOGIN') {
+                        this.toLogin();
+                    } else {
+                        this.dialog.error = r.msg || '操作失败';
+                    }
+                }).catch(() => { this.dialog.error = '网络异常，请稍后重试'; })
+                  .finally(() => { this.dialog.saving = false; });
+            },
+            del(row) {
+                if (!confirm('确认删除分类「' + row.name + '」吗？')) return;
+                axios.delete('/category', { params: { id: row.id } }).then(res => {
+                    const r = res.data;
+                    if (r.code === 1) {
+                        this.notify('删除成功');
+                        if (this.records.length === 1 && this.page > 1) this.page--;
+                        this.loadList();
+                    } else if (r.msg === 'NOTLOGIN') {
+                        this.toLogin();
+                    } else {
+                        this.notify(r.msg || '删除失败', true);
+                    }
+                }).catch(() => this.notify('网络异常，请稍后重试', true));
+            },
+            notify(msg, err) {
+                this.toast = { show: true, msg: msg, err: !!err };
+                clearTimeout(this._toastTimer);
+                this._toastTimer = setTimeout(() => { this.toast.show = false; }, 2200);
+            },
+            logout() {
+                axios.post('/employee/logout').finally(() => {
+                    localStorage.removeItem('userInfo');
+                    window.location.href = '/backend/page/login/login.html';
+                });
+            },
+            toLogin() {
+                localStorage.removeItem('userInfo');
+                window.location.href = '/backend/page/login/login.html';
+            }
+        }
+    });
+</script>
+<script src="../../plugins/app-guard.js"></script>
+    <script src="/backend/plugins/role-switch.js"></script>
+</body>
+</html>

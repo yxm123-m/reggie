@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>同屏演示 · 顾客端 + 商家后台</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+            background: #ececea;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        header {
+            height: 54px;
+            flex: none;
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            padding: 0 18px;
+            background: #14181d;
+            color: #fff;
+        }
+
+        header h1 {
+            font-size: 15px;
+            font-weight: 600;
+            letter-spacing: 1px;
+        }
+
+        header .tip {
+            font-size: 12px;
+            color: rgba(255, 255, 255, .55);
+        }
+
+        header .spacer { flex: 1; }
+
+        header a {
+            font-size: 12.5px;
+            color: rgba(255, 255, 255, .82);
+            text-decoration: none;
+            border: 1px solid rgba(255, 255, 255, .22);
+            border-radius: 999px;
+            padding: 6px 13px;
+            white-space: nowrap;
+        }
+
+        header a:hover { background: rgba(255, 255, 255, .1); }
+
+        .panes {
+            flex: 1;
+            display: flex;
+            gap: 12px;
+            padding: 12px;
+            min-height: 0;
+        }
+
+        .pane {
+            display: flex;
+            flex-direction: column;
+            background: #fff;
+            border-radius: 14px;
+            overflow: hidden;
+            box-shadow: 0 16px 40px -28px rgba(16, 20, 24, .6);
+        }
+
+        .pane.front { width: 420px; flex: none; }
+        .pane.admin { flex: 1; min-width: 0; }
+
+        .pane-bar {
+            height: 40px;
+            flex: none;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 0 14px;
+            border-bottom: 1px solid #eef0ef;
+            font-size: 12.5px;
+            color: #5a646d;
+        }
+
+        .pane-bar b { color: #1c2126; font-weight: 600; }
+
+        .pane-bar .dot {
+            width: 7px; height: 7px; border-radius: 50%;
+            background: #d9503c;
+        }
+
+        .pane.admin .pane-bar .dot { background: #232a31; }
+
+        iframe {
+            border: 0;
+            width: 100%;
+            flex: 1;
+            min-height: 0;
+            background: #f6f7f6;
+        }
+
+        @media (max-width: 900px) {
+            .panes { flex-direction: column; }
+            .pane.front { width: 100%; height: 46%; }
+            .pane.admin { height: 54%; }
+        }
+    </style>
+</head>
+<body>
+<header>
+    <h1>同屏演示</h1>
+    <span class="tip">左：顾客端点餐 　右：商家后台接单 —— 顾客下单后，右侧刷新「订单明细」即可看到</span>
+    <span class="spacer"></span>
+    <a href="/front/index.html" target="_blank">顾客端新窗口</a>
+    <a href="/backend/index.html">返回后台</a>
+</header>
+
+<div class="panes">
+    <section class="pane front">
+        <div class="pane-bar"><span class="dot"></span><b>顾客端</b><span>/front/index.html</span></div>
+        <iframe src="/front/index.html" title="顾客端"></iframe>
+    </section>
+
+    <section class="pane admin">
+        <div class="pane-bar"><span class="dot"></span><b>商家后台</b><span>订单明细 /backend/page/order/list.html</span></div>
+        <iframe src="/backend/page/order/list.html" title="商家后台"></iframe>
+    </section>
+</div>
+</body>
+</html>

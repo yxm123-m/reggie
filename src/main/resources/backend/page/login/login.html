@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>瑞吉外卖 · 商家管理后台</title>
+    <link rel="stylesheet" href="../../styles/login.css">
+    <script src="../../plugins/vue/vue.min.js"></script>
+    <script src="../../plugins/axios/axios.min.js"></script>
+</head>
+<body>
+<div id="login" v-cloak>
+    <div class="login-wrap">
+        <!-- 左侧品牌区 -->
+        <section class="brand">
+            <div class="brand-top">
+                <span class="brand-mark">
+                    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+                        <path d="M4 11h16a8 8 0 0 1-16 0z" fill="currentColor"/>
+                        <path d="M6.5 8.5c0-1.5 1-1.6 1-3.1M12 8.5c0-1.5 1-1.6 1-3.1M17.5 8.5c0-1.5 1-1.6 1-3.1"
+                              stroke="currentColor" stroke-width="1.4" stroke-linecap="round" fill="none" opacity=".75"/>
+                    </svg>
+                </span>
+                <span class="brand-name">瑞吉外卖</span>
+            </div>
+            <div class="brand-body">
+                <h1 class="brand-title">让每一份好味道<br>准点抵达餐桌</h1>
+                <p class="brand-desc">商家管理后台 · 员工登录入口</p>
+                <ul class="brand-points">
+                    <li><i></i>订单、菜品、套餐一体化管理</li>
+                    <li><i></i>门店数据实时同步</li>
+                    <li><i></i>Spring Boot + MyBatis-Plus 实训项目</li>
+                </ul>
+            </div>
+            <div class="brand-foot">Reggie Takeaway&nbsp;·&nbsp;Chapter 10</div>
+        </section>
+
+        <!-- 右侧登录卡片 -->
+        <section class="panel">
+            <div class="panel-inner">
+                <h2>员工登录</h2>
+                <p class="panel-sub">欢迎回来，请使用员工账号登录后台</p>
+
+                <form class="form" @submit.prevent="handleLogin">
+                    <label class="field" :class="{ 'is-error': errorMsg && !form.username }">
+                        <span class="field-icon">
+                            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+                                <circle cx="12" cy="8" r="3.6" fill="none" stroke="currentColor" stroke-width="1.6"/>
+                                <path d="M4.8 20c.6-3.6 3.6-5.4 7.2-5.4s6.6 1.8 7.2 5.4" fill="none"
+                                      stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+                            </svg>
+                        </span>
+                        <input type="text" v-model.trim="form.username" placeholder="请输入用户名" autocomplete="username">
+                    </label>
+
+                    <label class="field" :class="{ 'is-error': errorMsg && !form.password }">
+                        <span class="field-icon">
+                            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+                                <rect x="5" y="10" width="14" height="9.5" rx="2.2" fill="none"
+                                      stroke="currentColor" stroke-width="1.6"/>
+                                <path d="M8.4 10V7.6a3.6 3.6 0 0 1 7.2 0V10" fill="none" stroke="currentColor"
+                                      stroke-width="1.6" stroke-linecap="round"/>
+                            </svg>
+                        </span>
+                        <input :type="showPwd ? 'text' : 'password'" v-model.trim="form.password"
+                               placeholder="请输入密码（区分大小写）" autocomplete="current-password">
+                        <button type="button" class="eye" @click="showPwd = !showPwd"
+                                :aria-label="showPwd ? '隐藏密码' : '显示密码'">
+                            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+                                <path d="M2.5 12S6 6.5 12 6.5 21.5 12 21.5 12 18 17.5 12 17.5 2.5 12 2.5 12z"
+                                      fill="none" stroke="currentColor" stroke-width="1.5"/>
+                                <circle cx="12" cy="12" r="2.6" fill="none" stroke="currentColor" stroke-width="1.5"/>
+                                <path v-if="!showPwd" d="M4 20 20 4" stroke="currentColor" stroke-width="1.5"
+                                      stroke-linecap="round"/>
+                            </svg>
+                        </button>
+                    </label>
+
+                    <div class="row">
+                        <label class="remember">
+                            <input type="checkbox" v-model="remember">
+                            <span>记住用户名</span>
+                        </label>
+                        <span class="hint">初始账号：admin / Admin@123456</span>
+                    </div>
+
+                    <p class="pwd-tip">密码区分大小写，至少 8 位且必须包含特殊字符（如 @ # $ %）</p>
+
+                    <p class="error" v-if="errorMsg">
+                        <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">
+                            <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.6"/>
+                            <path d="M12 7.6v6.2M12 16.6v.2" stroke="currentColor" stroke-width="1.8"
+                                  stroke-linecap="round"/>
+                        </svg>
+                        {{ errorMsg }}
+                    </p>
+
+                    <button class="submit" type="submit" :disabled="loading">
+                        <span v-if="!loading">登 录</span>
+                        <span v-else class="loading"><i></i>登录中…</span>
+                    </button>
+                </form>
+
+                <p class="alt-action">还没有账号？<a class="auth-link" href="./register.html">立即注册</a></p>
+
+                <div class="panel-foot">
+                    <span>瑞吉外卖商家管理平台</span>
+                    <span>v1.0 · 第10章</span>
+                </div>
+            </div>
+        </section>
+    </div>
+</div>
+
+<script>
+    new Vue({
+        el: '#login',
+        data: {
+            form: {username: '', password: ''},
+            loading: false,
+            showPwd: false,
+            remember: false,
+            errorMsg: ''
+        },
+        created() {
+            // 记住用户名：从 localStorage 回填
+            const savedName = localStorage.getItem('loginUsername');
+            if (savedName) {
+                this.form.username = savedName;
+                this.remember = true;
+            }
+        },
+        methods: {
+            /* 登录：与课件一致，先校验表单，再发送异步请求 */
+            handleLogin() {
+                this.errorMsg = '';
+                if (!this.form.username) {
+                    this.errorMsg = '请输入用户名';
+                    return;
+                }
+                if (!this.form.password) {
+                    this.errorMsg = '请输入密码';
+                    return;
+                }
+                // 与后端 PasswordPolicy 保持一致：≥8 位、含特殊字符（区分大小写）
+                if (this.form.password.length < 8) {
+                    this.errorMsg = '密码长度至少 8 位';
+                    return;
+                }
+                if (!/[^A-Za-z0-9]/.test(this.form.password)) {
+                    this.errorMsg = '密码必须包含特殊字符（如 @ # $ % ! ? 等）';
+                    return;
+                }
+                this.loading = true;
+                axios.post('/employee/login', this.form).then(res => {
+                    const r = res.data;
+                    if (r.code === 1) {
+                        // 登录成功：保存用户信息，跳转后台首页（带时间戳，避免拿到缓存里的旧页面）
+                        localStorage.setItem('userInfo', JSON.stringify(r.data));
+                        if (this.remember) {
+                            localStorage.setItem('loginUsername', this.form.username);
+                        } else {
+                            localStorage.removeItem('loginUsername');
+                        }
+                        window.location.href = '/backend/index.html?v=' + Date.now();
+                    } else {
+                        this.errorMsg = r.msg || '登录失败';
+                    }
+                }).catch(() => {
+                    this.errorMsg = '网络异常，请确认服务已启动';
+                }).finally(() => {
+                    this.loading = false;
+                });
+            }
+        }
+    });
+</script>
+<script src="../../plugins/app-guard.js"></script>
+    <script src="/backend/plugins/role-switch.js"></script>
+</body>
+</html>

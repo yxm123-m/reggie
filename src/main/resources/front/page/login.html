@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>登录 · 瑞吉外卖</title>
+    <link rel="stylesheet" href="../styles/front.css">
+    <script src="/backend/plugins/vue/vue.min.js"></script>
+    <script src="/backend/plugins/axios/axios.min.js"></script>
+</head>
+<body>
+<div id="app" v-cloak class="phone">
+    <div class="auth">
+        <div class="auth-logo">
+            <span class="shop-mark" style="width:44px;height:44px;border-radius:13px">
+                <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+                    <path d="M4 11h16a8 8 0 0 1-16 0z" fill="#fff"/>
+                </svg>
+            </span>
+            <h1>瑞吉外卖</h1>
+            <p>手机号验证码登录，新号码自动注册</p>
+        </div>
+
+        <div class="auth-card">
+            <p class="auth-err" v-if="errorMsg">{{ errorMsg }}</p>
+
+            <div class="auth-field">
+                <svg viewBox="0 0 24 24" width="17" height="17" style="color:#a9b0b8" aria-hidden="true">
+                    <rect x="6" y="2.8" width="12" height="18.4" rx="2.6" fill="none" stroke="currentColor" stroke-width="1.6"/>
+                    <path d="M10.4 18.4h3.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+                </svg>
+                <input type="tel" v-model.trim="phone" maxlength="11" placeholder="请输入手机号">
+            </div>
+
+            <div class="auth-field">
+                <svg viewBox="0 0 24 24" width="17" height="17" style="color:#a9b0b8" aria-hidden="true">
+                    <rect x="5" y="10" width="14" height="9.5" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.6"/>
+                    <path d="M8.4 10V7.6a3.6 3.6 0 0 1 7.2 0V10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+                </svg>
+                <input type="text" v-model.trim="code" maxlength="6" placeholder="请输入验证码" @keyup.enter="login">
+                <button class="code-btn" :disabled="counting" @click="sendCode">
+                    {{ counting ? countdown + 's 后重发' : '获取验证码' }}
+                </button>
+            </div>
+
+            <button class="auth-submit" :disabled="loading" @click="login">
+                {{ loading ? '登录中…' : '登 录' }}
+            </button>
+
+            <p class="auth-tip">
+                演示环境不接短信网关：验证码会显示在下方提示与服务端日志中。<br>
+                可直接使用测试手机号 <b>13800138000</b>。
+            </p>
+        </div>
+    </div>
+
+    <div v-if="toast.show" class="toast-f" :class="{ err: toast.err }">{{ toast.msg }}</div>
+</div>
+
+<script>
+    new Vue({
+        el: '#app',
+        data: {
+            phone: '13800138000',
+            code: '',
+            loading: false,
+            counting: false,
+            countdown: 60,
+            errorMsg: '',
+            toast: { show: false, msg: '', err: false }
+        },
+        methods: {
+            sendCode() {
+                if (!/^1\d{10}$/.test(this.phone)) {
+                    this.errorMsg = '请输入正确的 11 位手机号';
+                    return;
+                }
+                this.errorMsg = '';
+                axios.post('/user/sendMsg', { phone: this.phone }).then(res => {
+                    const r = res.data;
+                    if (r.code === 1) {
+                        const code = r.map && r.map.code ? r.map.code : '';
+                        this.notify('验证码：' + code + '（演示环境直接显示）');
+                        if (code) this.code = String(code);
+                        this.startCountdown();
+                    } else {
+                        this.errorMsg = r.msg || '发送失败';
+                    }
+                }).catch(() => { this.errorMsg = '网络异常，请稍后重试'; });
+            },
+            startCountdown() {
+                this.counting = true;
+                this.countdown = 60;
+                clearInterval(this._timer);
+                this._timer = setInterval(() => {
+                    this.countdown--;
+                    if (this.countdown <= 0) {
+                        clearInterval(this._timer);
+                        this.counting = false;
+                    }
+                }, 1000);
+            },
+            login() {
+                this.errorMsg = '';
+                if (!/^1\d{10}$/.test(this.phone)) {
+                    this.errorMsg = '请输入正确的手机号';
+                    return;
+                }
+                if (!this.code) {
+                    this.errorMsg = '请输入验证码';
+                    return;
+                }
+                this.loading = true;
+                axios.post('/user/login', { phone: this.phone, code: this.code }).then(res => {
+                    const r = res.data;
+                    if (r.code === 1) {
+                        localStorage.setItem('frontUser', JSON.stringify(r.data));
+                        location.href = '../index.html';
+                    } else {
+                        this.errorMsg = r.msg || '登录失败';
+                    }
+                }).catch(() => { this.errorMsg = '网络异常，请稍后重试'; })
+                  .finally(() => { this.loading = false; });
+            },
+            notify(msg, err) {
+                this.toast = { show: true, msg: msg, err: !!err };
+                clearTimeout(this._toastTimer);
+                this._toastTimer = setTimeout(() => { this.toast.show = false; }, 5000);
+            }
+        }
+    });
+</script>
+    <script src="/backend/plugins/role-switch.js"></script>
+</body>
+</html>
