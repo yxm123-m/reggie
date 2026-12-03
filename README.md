@@ -68,6 +68,21 @@ reggie
 - JDK 17（课件为 JDK 11，11 也可运行；**不要用 JDK 22**，Spring Boot 2.7 不支持）
 - Maven 3.6+、MySQL 8.0（可选）
 
+### 别人 clone 之后怎么跑（三步）
+
+1. **环境**：JDK 17 + Maven（用 IDEA 的话它会自己下载依赖，不用装 Maven）
+2. **选一种数据库**
+   - 图省事、只想看效果：用 H2，什么都不用装，直接 `run-h2.bat`
+   - 要完整数据（菜品/订单/用户）：用 MySQL，先建库导脚本，见方式 B
+3. **启动后访问** http://localhost:8080/backend/page/login/login.html
+
+默认管理员账号 `admin / Admin@123456` 在两个库里都有；也可以在登录页点「立即注册」自己建账号
+（密码需 ≥8 位且含特殊字符）。顾客端入口 `/front/index.html`，手机号 `13800138000`，验证码会显示在页面上。
+
+> **数据库口令不用改代码**：`application.yml` 里写的是 `${DB_PASSWORD:123456}` 这种形式，
+> 你自己的 MySQL 口令不是 123456 时，设置环境变量 `DB_PASSWORD=你的口令` 即可，
+> 也可以用 `DB_USERNAME` / `DB_URL` 覆盖用户名和连接串。
+
 ### 方式 A：H2 文件库（零配置，推荐先跑通）
 
 数据保存在项目目录 `./data/reggie.mv.db`，**重启不会丢**；想重置演示数据，停服务后删掉 `data` 目录再启动即可。
@@ -195,6 +210,9 @@ mysql -uroot -p123456 --default-character-set=utf8mb4 < src/main/resources/db/db
 
 ## 八、常见问题
 
+- **明明账号密码没错，一直提示「登录失败」**：先看控制台启动时那几行 `当前 profile / 实际数据库`。
+  `h2` 和 `mysql`（默认）是**两个完全独立的库**，在 MySQL 里注册的账号，用 h2 profile 启动时查不到，就会一路「登录失败」。
+  IDEA 里请选不带 `-Dspring.profiles.active=h2` 的那个运行配置；命令行用 `run-mysql.bat`。
 - **改成强密码策略后旧账号登不进去**：库里的 `admin/test` 已更新为符合策略的密码（见账号表）；如果你之前自己建过弱密码账号，用 `UPDATE employee SET password=MD5('新密码') WHERE username='...'` 重置，或直接重新注册。
 - **注册的账号重启后登录失败**：早期 H2 用的是内存库（`jdbc:h2:mem`），重启即清空。现已改为文件库 `./data/reggie`，重启保留；如需彻底重置删掉 `data` 目录。
 - **启动报 `Unsupported class file major version`**：JDK 版本过高，切到 JDK 17（`run-*.bat` 已内置）。
