@@ -102,25 +102,21 @@
             },
             login() {
                 this.errorMsg = '';
-                if (!/^1\d{10}$/.test(this.phone)) {
-                    this.errorMsg = '请输入正确的手机号';
-                    return;
-                }
-                if (!this.code) {
-                    this.errorMsg = '请输入验证码';
-                    return;
-                }
                 this.loading = true;
                 axios.post('/user/login', { phone: this.phone, code: this.code }).then(res => {
                     const r = res.data;
-                    if (r.code === 1) {
+                    if (r.code === 200) {
                         localStorage.setItem('frontUser', JSON.stringify(r.data));
                         location.href = '../index.html';
                     } else {
-                        this.errorMsg = r.msg || '登录失败';
+                        this.errorMsg = '[' + r.code + '] ' + (r.msg || '登录失败');
                     }
-                }).catch(() => { this.errorMsg = '网络异常，请稍后重试'; })
-                  .finally(() => { this.loading = false; });
+                }).catch(error => {
+                    const r = error.response && error.response.data;
+                    this.errorMsg = r && r.code
+                        ? '[' + r.code + '] ' + (r.msg || '登录失败')
+                        : '网络异常，请稍后重试';
+                }).finally(() => { this.loading = false; });
             },
             notify(msg, err) {
                 this.toast = { show: true, msg: msg, err: !!err };

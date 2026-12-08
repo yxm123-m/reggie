@@ -30,6 +30,10 @@ public class WebMvcConfig extends WebMvcConfigurationSupport {
         // 禁用静态资源缓存：从 jar 运行时 Last-Modified 固定为 1980-01-01，
         // 浏览器会按启发式缓存长期使用旧文件，导致改了页面却看不到变化。
         CacheControl noCache = CacheControl.noStore().mustRevalidate();
+        registry.addResourceHandler("/favicon.ico")
+                .addResourceLocations("classpath:/static/")
+                .setCacheControl(noCache)
+                .setUseLastModified(false);
         registry.addResourceHandler("/backend/**")
                 .addResourceLocations("classpath:/backend/")
                 .setCacheControl(noCache)

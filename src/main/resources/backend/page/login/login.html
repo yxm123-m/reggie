@@ -131,30 +131,13 @@
             }
         },
         methods: {
-            /* 登录：与课件一致，先校验表单，再发送异步请求 */
+            /* 登录：空数据也提交给后端，由 Result 返回 400/4001 状态码 */
             handleLogin() {
                 this.errorMsg = '';
-                if (!this.form.username) {
-                    this.errorMsg = '请输入用户名';
-                    return;
-                }
-                if (!this.form.password) {
-                    this.errorMsg = '请输入密码';
-                    return;
-                }
-                // 与后端 PasswordPolicy 保持一致：≥8 位、含特殊字符（区分大小写）
-                if (this.form.password.length < 8) {
-                    this.errorMsg = '密码长度至少 8 位';
-                    return;
-                }
-                if (!/[^A-Za-z0-9]/.test(this.form.password)) {
-                    this.errorMsg = '密码必须包含特殊字符（如 @ # $ % ! ? 等）';
-                    return;
-                }
                 this.loading = true;
                 axios.post('/employee/login', this.form).then(res => {
                     const r = res.data;
-                    if (r.code === 1) {
+                    if (r.code === 200) {
                         // 登录成功：保存用户信息，跳转后台首页（带时间戳，避免拿到缓存里的旧页面）
                         localStorage.setItem('userInfo', JSON.stringify(r.data));
                         if (this.remember) {
@@ -164,10 +147,13 @@
                         }
                         window.location.href = '/backend/index.html?v=' + Date.now();
                     } else {
-                        this.errorMsg = r.msg || '登录失败';
+                        this.errorMsg = '[' + r.code + '] ' + (r.msg || '登录失败');
                     }
-                }).catch(() => {
-                    this.errorMsg = '网络异常，请确认服务已启动';
+                }).catch(error => {
+                    const r = error.response && error.response.data;
+                    this.errorMsg = r && r.code
+                        ? '[' + r.code + '] ' + (r.msg || '登录失败')
+                        : '网络异常，请确认服务已启动';
                 }).finally(() => {
                     this.loading = false;
                 });

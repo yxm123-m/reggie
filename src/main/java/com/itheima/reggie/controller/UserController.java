@@ -2,6 +2,7 @@ package com.itheima.reggie.controller;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.itheima.reggie.common.R;
+import com.itheima.reggie.common.Result;
 import com.itheima.reggie.entity.User;
 import com.itheima.reggie.service.UserService;
 import com.itheima.reggie.utils.ValidateCodeUtils;
@@ -15,6 +16,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import javax.servlet.http.HttpServletRequest;
+import javax.servlet.http.HttpServletResponse;
 import javax.servlet.http.HttpSession;
 import java.util.Map;
 
@@ -52,17 +54,22 @@ public class UserController {
      * 登录：校验验证码，手机号未注册则自动注册
      */
     @PostMapping("/login")
-    public R<User> login(@RequestBody Map<String, String> map, HttpSession session) {
+    public Result<User> login(@RequestBody(required = false) Map<String, String> map,
+                            HttpSession session, HttpServletResponse response) {
+        if (map == null || !StringUtils.hasText(map.get("phone")) || !StringUtils.hasText(map.get("code"))) {
+            return Result.<User>empty("登录数据不能为空").applyTo(response);
+        }
+
         String phone = map.get("phone");
         String code = map.get("code");
 
         Object sessionCode = session.getAttribute(SESSION_CODE);
         if (sessionCode == null || !sessionCode.toString().equals(code)) {
-            return R.error("验证码错误");
+            return Result.<User>error("验证码错误").applyTo(response);
         }
         Object sessionPhone = session.getAttribute("phone");
         if (sessionPhone != null && !sessionPhone.toString().equals(phone)) {
-            return R.error("手机号与验证码不匹配");
+            return Result.<User>error("手机号与验证码不匹配").applyTo(response);
         }
 
         LambdaQueryWrapper<User> queryWrapper = new LambdaQueryWrapper<>();
@@ -75,13 +82,16 @@ public class UserController {
             user.setStatus(1);
             userService.save(user);
         }
+        if (user == null) {
+            return Result.<User>empty("登录失败").applyTo(response);
+        }
         if (user.getStatus() != null && user.getStatus() == 0) {
-            return R.error("账号已被禁用");
+            return Result.<User>error("账号已被禁用").applyTo(response);
         }
 
         session.setAttribute("user", user.getId());
         session.removeAttribute(SESSION_CODE);
-        return R.success(user);
+        return Result.<User>success(user).applyTo(response);
     }
 
     /** 当前登录用户 */

@@ -3,6 +3,7 @@ package com.itheima.reggie.controller;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.itheima.reggie.common.PasswordPolicy;
 import com.itheima.reggie.common.R;
+import com.itheima.reggie.common.Result;
 import com.itheima.reggie.entity.Employee;
 import com.itheima.reggie.service.EmployeeService;
 import lombok.extern.slf4j.Slf4j;
@@ -17,6 +18,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import javax.servlet.http.HttpServletRequest;
+import javax.servlet.http.HttpServletResponse;
 import javax.servlet.http.HttpSession;
 
 /**
@@ -40,13 +42,19 @@ public class EmployeeController {
      * 4. 登录成功后将员工 id 存入 Session
      */
     @PostMapping("/login")
-    public R<Employee> login(HttpServletRequest request, @RequestBody Employee employee) {
+    public Result<Employee> login(HttpServletRequest request, HttpServletResponse response,
+                                  @RequestBody(required = false) Employee employee) {
+        if (employee == null || !StringUtils.hasText(employee.getUsername())
+                || !StringUtils.hasText(employee.getPassword())) {
+            return Result.<Employee>empty("登录数据不能为空").applyTo(response);
+        }
+
         // 0. 先按密码策略做一次前置校验：长度 ≥ 8 位且包含特殊字符
         //    说明：密码区分大小写 —— 下游 MD5 对原样字符串计算，Abc@1234 与 abc@1234 是两个不同的密码
         String policyError = PasswordPolicy.validate(employee.getPassword());
         if (policyError != null) {
             // 登录页只给统一规则提示，不逐一列举差在哪，避免泄露过多细节
-            return R.error(PasswordPolicy.RULE_TEXT);
+            return Result.<Employee>error(PasswordPolicy.RULE_TEXT).applyTo(response);
         }
 
         // 1. 页面提交的明文密码进行 MD5 加密
@@ -64,26 +72,26 @@ public class EmployeeController {
             emp = employeeService.getOne(phoneWrapper, false);
         }
 
-        // 3. 没有查询到则直接返回登录失败
+        // 3. 没有查询到数据则返回空数据状态
         if (emp == null) {
-            return R.error("登录失败");
+            return Result.<Employee>empty("登录失败").applyTo(response);
         }
 
         // 4. 密码比对，不一致则返回登录失败
-        if (!emp.getPassword().equals(password)) {
-            return R.error("登录失败");
+        if (!password.equals(emp.getPassword())) {
+            return Result.<Employee>error("登录失败").applyTo(response);
         }
 
         // 5. 查看员工状态，被禁用则返回
         if (emp.getStatus() != null && emp.getStatus() == 0) {
-            return R.error("账号已禁用");
+            return Result.<Employee>error("账号已禁用").applyTo(response);
         }
 
         // 6. 登录成功，将员工 id 存入 Session，并把员工信息（密码已置空）返回给页面
         request.getSession().setAttribute(SESSION_EMPLOYEE, emp.getId());
         emp.setPassword(null);
         log.info("员工登录成功：{}", emp.getUsername());
-        return R.success(emp);
+        return Result.<Employee>success(emp).applyTo(response);
     }
 
     /**
