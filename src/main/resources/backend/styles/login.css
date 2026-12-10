@@ -438,6 +438,116 @@ body::after {
     color: #8a929b;
 }
 
+/* ------------------ 按编号查询 ------------------ */
+.id-query {
+    margin-top: 18px;
+    padding: 16px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: #fafbfc;
+}
+
+.query-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+.query-head h3 {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--ink-soft);
+}
+
+.query-head p {
+    margin-top: 4px;
+    font-size: 11.5px;
+    color: var(--text-muted);
+}
+
+.query-button {
+    min-width: 82px;
+    height: 36px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 0 13px;
+    border: 1px solid rgba(217, 80, 60, .22);
+    border-radius: 9px;
+    color: var(--accent-dark);
+    background: rgba(217, 80, 60, .07);
+    font-family: inherit;
+    font-size: 12.5px;
+    cursor: pointer;
+    transition: background .18s, border-color .18s, opacity .18s;
+}
+
+.query-button:hover:not(:disabled) {
+    border-color: rgba(217, 80, 60, .42);
+    background: rgba(217, 80, 60, .12);
+}
+
+.query-button:disabled {
+    cursor: default;
+    opacity: .65;
+}
+
+.query-field {
+    height: 44px;
+    margin-top: 12px;
+}
+
+.query-result {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1px;
+    margin-top: 12px;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    background: var(--line);
+}
+
+.query-item {
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 11px;
+    background: #fff;
+    font-size: 11.5px;
+}
+
+.query-item span {
+    color: var(--text-muted);
+    flex: none;
+}
+
+.query-item strong {
+    min-width: 0;
+    overflow: hidden;
+    color: var(--ink-soft);
+    font-size: 12px;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.query-item .status-on {
+    color: #357a51;
+}
+
+.query-item .status-off {
+    color: var(--accent-dark);
+}
+
+.query-message {
+    margin-top: 12px;
+}
+
 /* ------------------ 响应式 ------------------ */
 @media (max-width: 900px) {
     body {

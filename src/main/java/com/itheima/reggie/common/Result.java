@@ -31,9 +31,13 @@ public class Result<T> {
     private T data;
 
     public static <T> Result<T> success(T data) {
+        return success("登录成功", data);
+    }
+
+    public static <T> Result<T> success(String msg, T data) {
         Result<T> result = new Result<>();
         result.setCode(SUCCESS_CODE);
-        result.setMsg("登录成功");
+        result.setMsg(msg);
         result.setData(data);
         return result;
     }

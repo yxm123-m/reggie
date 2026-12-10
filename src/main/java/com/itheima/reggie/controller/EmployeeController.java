@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import javax.servlet.http.HttpServletRequest;
@@ -92,6 +93,37 @@ public class EmployeeController {
         emp.setPassword(null);
         log.info("员工登录成功：{}", emp.getUsername());
         return Result.<Employee>success(emp).applyTo(response);
+    }
+
+    /**
+     * 按员工编号查询员工信息。
+     *
+     * 状态码：200 查询成功，4001 编号格式错误，400 编号为空或未查询到数据。
+     */
+    @GetMapping("/query")
+    public Result<Employee> queryById(@RequestParam(value = "id", required = false) String employeeId,
+                                      HttpServletResponse response) {
+        if (!StringUtils.hasText(employeeId)) {
+            return Result.<Employee>empty("员工编号不能为空").applyTo(response);
+        }
+
+        Long id;
+        try {
+            id = Long.parseLong(employeeId.trim());
+            if (id <= 0) {
+                return Result.<Employee>error("员工编号格式不正确").applyTo(response);
+            }
+        } catch (NumberFormatException ex) {
+            return Result.<Employee>error("员工编号格式不正确").applyTo(response);
+        }
+
+        Employee employee = employeeService.getById(id);
+        if (employee == null) {
+            return Result.<Employee>empty("未查询到员工").applyTo(response);
+        }
+
+        employee.setPassword(null);
+        return Result.<Employee>success("查询成功", employee).applyTo(response);
     }
 
     /**

@@ -16,6 +16,14 @@ class ResultTest {
     }
 
     @Test
+    void successSupportsCustomMessage() {
+        Result<String> result = Result.success("查询成功", "data");
+
+        assertEquals("查询成功", result.getMsg());
+        assertEquals("data", result.getData());
+    }
+
+    @Test
     void resultCodesMapToHttpStatus() {
         MockHttpServletResponse response = new MockHttpServletResponse();
 

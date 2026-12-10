@@ -42,6 +42,7 @@ public class LoginCheckFilter implements Filter {
         String[] urls = new String[]{
                 "/employee/login",
                 "/employee/register",
+                "/employee/query",
                 "/employee/logout",
                 "/backend/**",
                 "/front/**",
