@@ -21,6 +21,7 @@ import org.springframework.web.bind.annotation.RestController;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 import javax.servlet.http.HttpSession;
+import java.util.List;
 
 /**
  * 员工管理：登录 / 退出（课件 10.3.1 登录管理）
@@ -124,6 +125,30 @@ public class EmployeeController {
 
         employee.setPassword(null);
         return Result.<Employee>success("查询成功", employee).applyTo(response);
+    }
+
+    /**
+     * 员工列表查询：既支持按条件筛选，也支持不传参数时全查。
+     *
+     * name 与 status 两个参数都可为空（required = false）：
+     *   - 都不传      → 全查
+     *   - 只传 name   → 按姓名模糊匹配
+     *   - 只传 status → 按状态等值匹配（1 启用 / 0 禁用）
+     *   - 都传        → 两个条件同时生效
+     */
+    @GetMapping("/list")
+    public R<List<Employee>> list(@RequestParam(required = false) String name,
+                                  @RequestParam(required = false) Integer status) {
+        LambdaQueryWrapper<Employee> queryWrapper = new LambdaQueryWrapper<>();
+        // 条件可有可无：只有参数非空时才追加条件，避免“全查”时被空条件干扰
+        queryWrapper.like(StringUtils.hasText(name), Employee::getName, name);
+        queryWrapper.eq(status != null, Employee::getStatus, status);
+        queryWrapper.orderByDesc(Employee::getCreateTime);
+
+        List<Employee> list = employeeService.list(queryWrapper);
+        // 出于安全考虑，列表结果统一脱敏，不回传密码
+        list.forEach(employee -> employee.setPassword(null));
+        return R.success(list);
     }
 
     /**

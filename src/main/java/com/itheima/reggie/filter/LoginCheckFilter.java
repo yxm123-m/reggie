@@ -43,6 +43,7 @@ public class LoginCheckFilter implements Filter {
                 "/employee/login",
                 "/employee/register",
                 "/employee/query",
+                "/employee/list",
                 "/employee/logout",
                 "/backend/**",
                 "/front/**",

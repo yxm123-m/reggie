@@ -286,6 +286,18 @@ body::after {
     color: #b6bdc4;
 }
 
+.field select {
+    flex: 1;
+    height: 100%;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    font-size: 14.5px;
+    color: var(--text);
+    font-family: inherit;
+    cursor: pointer;
+}
+
 .eye {
     border: 0;
     background: transparent;
