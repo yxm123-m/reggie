@@ -58,42 +58,53 @@
                 </select>
                 <button class="btn btn-primary" @click="search">查询</button>
                 <button class="btn btn-ghost" @click="reset">重置（全查）</button>
+                <span class="spacer"></span>
+                <span class="picked" v-if="selected.length > 0">已选 {{ selected.length }} 人</span>
+                <button class="btn" @click="batchStatus(1)">批量启用</button>
+                <button class="btn" @click="batchStatus(0)">批量停用</button>
             </div>
 
             <div class="table-card">
                 <table class="list">
                     <thead>
                     <tr>
+                        <th class="col-check">
+                            <input type="checkbox" :checked="allChecked" @change="toggleAll">
+                        </th>
                         <th style="width:12%">编号</th>
                         <th style="width:14%">姓名</th>
                         <th style="width:16%">用户名</th>
                         <th style="width:16%">手机号</th>
                         <th style="width:10%">性别</th>
-                        <th style="width:10%">状态</th>
-                        <th style="width:22%">创建时间</th>
+                        <th style="width:12%">状态</th>
+                        <th style="width:20%">创建时间</th>
                     </tr>
                     </thead>
                     <tbody>
                     <tr v-for="row in records" :key="row.id">
+                        <td class="col-check">
+                            <input type="checkbox" :value="row.id" v-model="selected">
+                        </td>
                         <td>{{ row.id }}</td>
                         <td>{{ row.name }}</td>
                         <td>{{ row.username }}</td>
                         <td>{{ row.phone }}</td>
                         <td>{{ row.sex === '1' ? '男' : '女' }}</td>
                         <td>
-                            <span class="tag" :class="row.status === 1 ? 'dish' : 'setmeal'">
+                            <button class="state-btn" :class="row.status === 1 ? 'on' : 'off'"
+                                    @click="toggleStatus(row)">
                                 {{ row.status === 1 ? '启用' : '禁用' }}
-                            </span>
+                            </button>
                         </td>
                         <td>{{ row.createTime }}</td>
                     </tr>
                     <tr v-if="!loading && records.length === 0">
-                        <td colspan="7">
+                        <td colspan="8">
                             <div class="empty">暂无符合条件的员工数据</div>
                         </td>
                     </tr>
                     <tr v-if="loading">
-                        <td colspan="7">
+                        <td colspan="8">
                             <div class="empty">加载中…</div>
                         </td>
                     </tr>
@@ -117,8 +128,14 @@
             user: {},
             query: { name: '', status: '' },
             records: [],
+            selected: [],
             loading: false,
             toast: { show: false, msg: '', err: false }
+        },
+        computed: {
+            allChecked() {
+                return this.records.length > 0 && this.selected.length === this.records.length;
+            }
         },
         created() {
             const cached = localStorage.getItem('userInfo');
@@ -144,6 +161,7 @@
                     const r = res.data;
                     if (r.code === 1) {
                         this.records = r.data || [];
+                        this.selected = [];
                     } else if (r.msg === 'NOTLOGIN') {
                         this.toLogin();
                     } else {
@@ -158,6 +176,42 @@
             reset() {
                 this.query = { name: '', status: '' };
                 this.loadList();
+            },
+            toggleAll(e) {
+                this.selected = e.target.checked ? this.records.map(r => r.id) : [];
+            },
+            toggleStatus(row) {
+                const status = row.status === 1 ? 0 : 1;
+                if (status === 0 && !confirm('确认停用员工「' + row.name + '」吗？')) return;
+                axios.post('/employee/status/' + status, null, { params: { ids: row.id } }).then(res => {
+                    const r = res.data;
+                    if (r.code === 1) {
+                        row.status = status;
+                        this.notify(r.data || '状态已更新');
+                    } else if (r.msg === 'NOTLOGIN') {
+                        this.toLogin();
+                    } else {
+                        this.notify(r.msg, true);
+                    }
+                }).catch(() => this.notify('网络异常，请稍后重试', true));
+            },
+            batchStatus(status) {
+                if (this.selected.length === 0) {
+                    this.notify('请先勾选要操作的员工', true);
+                    return;
+                }
+                if (status === 0 && !confirm('确认停用选中的 ' + this.selected.length + ' 名员工吗？')) return;
+                axios.post('/employee/status/' + status, null, { params: { ids: this.selected.join(',') } }).then(res => {
+                    const r = res.data;
+                    if (r.code === 1) {
+                        this.notify(r.data || '操作成功');
+                        this.loadList();
+                    } else if (r.msg === 'NOTLOGIN') {
+                        this.toLogin();
+                    } else {
+                        this.notify(r.msg, true);
+                    }
+                }).catch(() => this.notify('网络异常，请稍后重试', true));
             },
             notify(msg, err) {
                 this.toast = { show: true, msg: msg, err: !!err };

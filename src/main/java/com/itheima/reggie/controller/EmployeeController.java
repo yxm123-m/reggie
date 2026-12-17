@@ -12,6 +12,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.util.DigestUtils;
 import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -21,7 +22,10 @@ import org.springframework.web.bind.annotation.RestController;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 import javax.servlet.http.HttpSession;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * 员工管理：登录 / 退出（课件 10.3.1 登录管理）
@@ -198,6 +202,49 @@ public class EmployeeController {
         }
         log.info("员工注册成功：{}", employee.getUsername());
         return R.success("注册成功");
+    }
+
+    /**
+     * 批量启用 / 停用员工（status：1 启用，0 停用）。
+     * ids 支持逗号分隔（ids=1,2,3）或重复参数（ids=1&ids=2）。
+     * 停用时拦截当前登录账号，避免把自己禁用后无法继续操作。
+     */
+    @PostMapping("/status/{status}")
+    public R<String> status(@PathVariable Integer status,
+                            @RequestParam(required = false) List<Long> ids,
+                            HttpServletRequest request) {
+        if (status == null || (status != 0 && status != 1)) {
+            return R.error("状态值不合法，只能为 1（启用）或 0（停用）");
+        }
+        if (ids == null || ids.isEmpty()) {
+            return R.error("请选择要操作的员工");
+        }
+
+        Object currentEmployeeId = request.getSession().getAttribute(SESSION_EMPLOYEE);
+        if (currentEmployeeId == null) {
+            return R.error("NOTLOGIN");
+        }
+
+        // 去重，保持传入顺序
+        Set<Long> idSet = new LinkedHashSet<>(ids);
+        // 全选批量停用时列表里会包含当前登录账号：自动跳过它，而不是整批拒绝
+        boolean skippedSelf = status == 0 && idSet.remove((Long) currentEmployeeId);
+        if (idSet.isEmpty()) {
+            return R.error("不能停用当前登录账号");
+        }
+
+        List<Employee> employees = new ArrayList<>();
+        for (Long id : idSet) {
+            Employee employee = new Employee();
+            employee.setId(id);
+            employee.setStatus(status);
+            employees.add(employee);
+        }
+        employeeService.updateBatchById(employees);
+
+        log.info("批量{}员工，ids={}，跳过当前账号={}", status == 1 ? "启用" : "停用", idSet, skippedSelf);
+        String msg = status == 1 ? "员工已启用" : "员工已停用";
+        return R.success(skippedSelf ? msg + "（已自动跳过当前登录账号）" : msg);
     }
 
     /**
