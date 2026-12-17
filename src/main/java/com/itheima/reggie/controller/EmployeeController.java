@@ -26,6 +26,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * 员工管理：登录 / 退出（课件 10.3.1 登录管理）
@@ -139,20 +140,26 @@ public class EmployeeController {
      *   - 只传 name   → 按姓名模糊匹配
      *   - 只传 status → 按状态等值匹配（1 启用 / 0 禁用）
      *   - 都传        → 两个条件同时生效
+     * 底层走 Mapper XML 动态 SQL（<where> + <if>），供前端登录页查询面板调用。
      */
     @GetMapping("/list")
     public R<List<Employee>> list(@RequestParam(required = false) String name,
                                   @RequestParam(required = false) Integer status) {
-        LambdaQueryWrapper<Employee> queryWrapper = new LambdaQueryWrapper<>();
-        // 条件可有可无：只有参数非空时才追加条件，避免“全查”时被空条件干扰
-        queryWrapper.like(StringUtils.hasText(name), Employee::getName, name);
-        queryWrapper.eq(status != null, Employee::getStatus, status);
-        queryWrapper.orderByDesc(Employee::getCreateTime);
-
-        List<Employee> list = employeeService.list(queryWrapper);
+        List<Employee> list = employeeService.list(name, status);
         // 出于安全考虑，列表结果统一脱敏，不回传密码
         list.forEach(employee -> employee.setPassword(null));
         return R.success(list);
+    }
+
+    /**
+     * 员工列表查询（课件 TASK 03 接口签名）：按姓名模糊 + 状态等值，参数都可选，都不传即全查。
+     */
+    @GetMapping("/employees")
+    public Result<List<Employee>> employeeList(@RequestParam(required = false) String name,
+                                               @RequestParam(required = false) Integer status) {
+        List<Employee> list = employeeService.list(name, status);
+        list.forEach(employee -> employee.setPassword(null));
+        return Result.success("查询成功", list);
     }
 
     /**
@@ -207,7 +214,7 @@ public class EmployeeController {
     /**
      * 批量启用 / 停用员工（status：1 启用，0 停用）。
      * ids 支持逗号分隔（ids=1,2,3）或重复参数（ids=1&ids=2）。
-     * 停用时拦截当前登录账号，避免把自己禁用后无法继续操作。
+     * 按传入 ids 全量更新（包括当前登录账号）。
      */
     @PostMapping("/status/{status}")
     public R<String> status(@PathVariable Integer status,
@@ -227,11 +234,8 @@ public class EmployeeController {
 
         // 去重，保持传入顺序
         Set<Long> idSet = new LinkedHashSet<>(ids);
-        // 全选批量停用时列表里会包含当前登录账号：自动跳过它，而不是整批拒绝
-        boolean skippedSelf = status == 0 && idSet.remove((Long) currentEmployeeId);
-        if (idSet.isEmpty()) {
-            return R.error("不能停用当前登录账号");
-        }
+        // 先查出对应员工，供控制台日志明确打印本次被启用 / 停用的是哪些账号
+        List<Employee> targets = employeeService.listByIds(idSet);
 
         List<Employee> employees = new ArrayList<>();
         for (Long id : idSet) {
@@ -242,9 +246,12 @@ public class EmployeeController {
         }
         employeeService.updateBatchById(employees);
 
-        log.info("批量{}员工，ids={}，跳过当前账号={}", status == 1 ? "启用" : "停用", idSet, skippedSelf);
-        String msg = status == 1 ? "员工已启用" : "员工已停用";
-        return R.success(skippedSelf ? msg + "（已自动跳过当前登录账号）" : msg);
+        String action = status == 1 ? "启用" : "停用";
+        String detail = targets.stream()
+                .map(e -> e.getUsername() + "(" + e.getName() + ", id=" + e.getId() + ")")
+                .collect(Collectors.joining("、"));
+        log.info("批量{}员工成功，共 {} 人：{}", action, targets.size(), detail.isEmpty() ? "无匹配账号" : detail);
+        return R.success(status == 1 ? "员工已启用" : "员工已停用");
     }
 
     /**

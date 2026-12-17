@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.itheima.reggie.mapper.EmployeeMapper">
+
+    <!--
+      员工列表查询：按姓名（模糊）和状态（等值）筛选，条件可有可无。
+      <where> 会自动去掉紧跟其后的多余 AND；两个 <if> 都不成立时不生成 WHERE，即全查。
+    -->
+    <select id="list" resultType="com.itheima.reggie.entity.Employee">
+        select * from employee
+        <where>
+            <if test="name != null and name != ''">
+                and name like concat('%', #{name}, '%')
+            </if>
+            <if test="status != null">
+                and status = #{status}
+            </if>
+        </where>
+        order by id
+    </select>
+
+</mapper>

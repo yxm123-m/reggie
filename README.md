@@ -177,7 +177,7 @@ mysql -uroot -p123456 --default-character-set=utf8mb4 < src/main/resources/db/db
 | --- | --- | --- |
 | POST | /employee/login、/employee/register、/employee/logout | 登录 / 注册 / 退出 |
 | GET | /employee/current | 当前登录员工 |
-| POST | /employee/status/{status}?ids= | 员工批量启用 / 停用（1 启用、0 停用；停用全选时自动跳过当前登录账号） |
+| POST | /employee/status/{status}?ids= | 员工批量启用 / 停用（1 启用、0 停用，按 ids 全量更新） |
 | GET/POST/PUT/DELETE | /category、/category/page、/category/list | 分类增删改查 |
 | GET/POST/PUT/DELETE | /dish、/dish/page、/dish/{id}、/dish/list | 菜品 |
 | POST | /dish/status/{status}?ids= | 起售/停售 |
